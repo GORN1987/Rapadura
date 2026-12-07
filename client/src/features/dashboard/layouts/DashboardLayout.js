@@ -22,6 +22,7 @@ import {
     AdminPanelSettings as AdminIcon,
     Dashboard as DashboardIcon,
     Email as EmailIcon,
+    FindInPage as DocumentSearchIcon,
     Logout as LogoutIcon,
     People as PeopleIcon,
     Assessment as ReportsIcon
@@ -37,6 +38,7 @@ export const COLLAPSED_DRAWER_WIDTH = 72;
 const CORE_NAV_ITEMS = [
     { path: '/dashboard', label: 'Dashboard Analytics', icon: DashboardIcon },
     { path: '/emails', label: 'Email Core List', icon: EmailIcon },
+    { path: '/documents', label: 'Document AI Search', icon: DocumentSearchIcon },
     { path: '/users', label: 'User Management', icon: PeopleIcon },
     { path: '/reports', label: 'Reports', icon: ReportsIcon },
     { path: '/admin', label: 'Admin Configuration', icon: AdminIcon },

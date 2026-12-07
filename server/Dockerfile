@@ -1,6 +1,9 @@
 FROM node:24-alpine
 
 WORKDIR /app
+
+# poppler-utils: pdftotext / pdftoppm read PDFs (text, and scanned pages as pictures) for the document AI search
+RUN apk add --no-cache poppler-utils
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./

@@ -11,9 +11,34 @@ const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 
 const formatSize = (bytes) => (bytes ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : '');
 
-// Admin page of the Ollama server and model the email AI search uses
+const toForm = (settings) => ({
+    ollamaUrl: settings.ollamaUrl,
+    model: settings.model,
+    visionModel: settings.visionModel || '',
+    maxChars: settings.maxChars
+});
+
+const canReadPictures = (m) => (m?.capabilities || []).includes('vision');
+
+// A model of the list, with its size and family, in the model pickers
+const renderModelOption = (models) => (props, name) => {
+    const m = models.find((candidate) => candidate.name === name);
+    const { key, ...rest } = props;
+    return (
+        <li key={key} {...rest}>
+            <Box>
+                <Typography variant="body2" fontWeight={600}>{name}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                    {[m?.parameterSize, m?.family, formatSize(m?.sizeBytes), canReadPictures(m) && 'reads images'].filter(Boolean).join(' · ')}
+                </Typography>
+            </Box>
+        </li>
+    );
+};
+
+// Admin page of the Ollama server and the models the email and document AI searches use
 export default function AiSettingsView() {
-    const [form, setForm] = useState({ ollamaUrl: '', model: '', maxChars: 4000 });
+    const [form, setForm] = useState({ ollamaUrl: '', model: '', visionModel: '', maxChars: 4000 });
     const [models, setModels] = useState([]);
     const [loaded, setLoaded] = useState(false);
     const [busy, setBusy] = useState(null); // 'test' | 'save'
@@ -42,7 +67,7 @@ export default function AiSettingsView() {
         (async () => {
             try {
                 const settings = await fetchAiSettings();
-                setForm({ ollamaUrl: settings.ollamaUrl, model: settings.model, maxChars: settings.maxChars });
+                setForm(toForm(settings));
                 if (settings.ollamaUrl) loadModels(settings.ollamaUrl, { quiet: true });
             } catch (err) {
                 setStatus({ severity: 'error', text: errorMessage(err, 'Failed to load the AI settings.') });
@@ -56,7 +81,7 @@ export default function AiSettingsView() {
         setBusy('save');
         try {
             const settings = await saveAiSettings({ ...form, maxChars: Number(form.maxChars) });
-            setForm({ ollamaUrl: settings.ollamaUrl, model: settings.model, maxChars: settings.maxChars });
+            setForm(toForm(settings));
             setStatus({ severity: 'success', text: 'AI settings saved.' });
         } catch (err) {
             setStatus({ severity: 'error', text: errorMessage(err, 'Failed to save the AI settings.') });
@@ -71,13 +96,20 @@ export default function AiSettingsView() {
 
     const selectedModel = models.find((m) => m.name === form.model);
     const modelMissing = form.model && models.length > 0 && !selectedModel;
+    const visionCandidate = models.find((m) => m.name === (form.visionModel || form.model));
+    const visionMissing = form.visionModel && models.length > 0 && !visionCandidate;
+    let visionHelp = 'Reads images and scanned PDFs in the document AI search (e.g. llava, gemma3, qwen2.5vl). Empty uses the model above.';
+    if (visionMissing) visionHelp = 'This model is not installed on the Ollama server.';
+    else if (visionCandidate && visionCandidate.capabilities?.length && !canReadPictures(visionCandidate)) {
+        visionHelp = `${visionCandidate.name} can't read images: images and scanned PDFs without text will be skipped. Pick a vision model.`;
+    }
 
     return (
         <Box sx={{ maxWidth: 720 }}>
             <Typography variant="h4" fontWeight={700} gutterBottom>AI Search Settings</Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                Emails AI search sends each email to an Ollama model, which flags the ones pertinent to what the user is
-                looking for. Enter the address of the Ollama server and pick the model to use.
+                The email and document AI searches send each email or document to an Ollama model, which flags the ones
+                pertinent to what the user is looking for. Enter the address of the Ollama server and pick the models to use.
             </Typography>
 
             {status && <Alert severity={status.severity} onClose={() => setStatus(null)} sx={{ mb: 2 }}>{status.text}</Alert>}
@@ -109,20 +141,7 @@ export default function AiSettingsView() {
                         options={models.map((m) => m.name)}
                         value={form.model}
                         onInputChange={(e, value) => setForm((f) => ({ ...f, model: value }))}
-                        renderOption={(props, name) => {
-                            const m = models.find((candidate) => candidate.name === name);
-                            const { key, ...rest } = props;
-                            return (
-                                <li key={key} {...rest}>
-                                    <Box>
-                                        <Typography variant="body2" fontWeight={600}>{name}</Typography>
-                                        <Typography variant="caption" color="text.secondary">
-                                            {[m?.parameterSize, m?.family, formatSize(m?.sizeBytes)].filter(Boolean).join(' · ')}
-                                        </Typography>
-                                    </Box>
-                                </li>
-                            );
-                        }}
+                        renderOption={renderModelOption(models)}
                         renderInput={(params) => (
                             <TextField
                                 {...params}
@@ -135,13 +154,30 @@ export default function AiSettingsView() {
                         )}
                     />
 
+                    <Autocomplete
+                        freeSolo
+                        options={models.filter(canReadPictures).map((m) => m.name)}
+                        value={form.visionModel}
+                        onInputChange={(e, value) => setForm((f) => ({ ...f, visionModel: value }))}
+                        renderOption={renderModelOption(models)}
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label="Vision model (optional)"
+                                placeholder={form.model || 'Same as the model'}
+                                helperText={visionHelp}
+                                error={Boolean(visionMissing)}
+                            />
+                        )}
+                    />
+
                     <TextField
-                        label="Characters of each email sent to the model"
+                        label="Characters of each email or document sent to the model"
                         type="number"
                         value={form.maxChars}
                         onChange={(e) => setForm((f) => ({ ...f, maxChars: e.target.value }))}
                         inputProps={{ min: 500, max: 50000, step: 500 }}
-                        helperText="Longer bodies are cut. Fewer characters make the search faster; more give the model more context."
+                        helperText="Longer texts are cut. Fewer characters make the search faster; more give the model more context."
                     />
 
                     <Box>

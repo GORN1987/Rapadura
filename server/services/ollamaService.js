@@ -22,6 +22,8 @@ const KEEP_ALIVE = '30m';
 // The verdict is a short JSON object: a cap stops a model that rambles (or pads JSON with
 // whitespace forever) from running into the timeout
 const MAX_ANSWER_TOKENS = 400;
+// Context window of a chat turn (prompt + answer)
+const DEFAULT_NUM_CTX = 8192;
 
 const normalizeUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
 
@@ -75,9 +77,12 @@ const getVersion = async (baseUrl) => (await request(baseUrl, '/api/version'))?.
 
 /*
  * One non-streamed chat turn. `format` is a JSON schema the answer must follow; the parsed object is
- * returned. Temperature 0 so the same email and query get the same verdict.
+ * returned. Temperature 0 so the same email and query get the same verdict. `images` (base64 PNG/JPEG,
+ * for vision models) go with the prompt; pictures take room in the context, so `numCtx` can raise it.
  */
-const chatJson = async (baseUrl, { model, system, prompt, format, signal, timeoutMs = CHAT_TIMEOUT_MS }) => {
+const chatJson = async (baseUrl, {
+    model, system, prompt, format, images, signal, timeoutMs = CHAT_TIMEOUT_MS, numCtx = DEFAULT_NUM_CTX
+}) => {
     const data = await request(baseUrl, '/api/chat', {
         method: 'POST',
         timeoutMs,
@@ -87,10 +92,10 @@ const chatJson = async (baseUrl, { model, system, prompt, format, signal, timeou
             stream: false,
             format,
             keep_alive: KEEP_ALIVE,
-            options: { temperature: 0, num_ctx: 8192, num_predict: MAX_ANSWER_TOKENS },
+            options: { temperature: 0, num_ctx: numCtx, num_predict: MAX_ANSWER_TOKENS },
             messages: [
                 { role: 'system', content: system },
-                { role: 'user', content: prompt }
+                { role: 'user', content: prompt, ...(images?.length && { images }) }
             ]
         }
     });
@@ -111,13 +116,19 @@ const chatJson = async (baseUrl, { model, system, prompt, format, signal, timeou
  * Loads the model into memory without generating anything (a generate call with no prompt), so the
  * first emails of a search don't spend their timeout waiting for the load.
  */
-const loadModel = async (baseUrl, { model, signal }) => {
+const loadModel = async (baseUrl, { model, signal, numCtx = DEFAULT_NUM_CTX }) => {
     await request(baseUrl, '/api/generate', {
         method: 'POST',
         timeoutMs: LOAD_TIMEOUT_MS,
         signal,
-        body: { model, keep_alive: KEEP_ALIVE, options: { num_ctx: 8192 } }
+        body: { model, keep_alive: KEEP_ALIVE, options: { num_ctx: numCtx } }
     });
 };
 
-module.exports = { OllamaError, listModels, getVersion, chatJson, loadModel, normalizeUrl };
+// What the model can do, e.g. ['completion', 'vision']; empty when this Ollama doesn't report it
+const getCapabilities = async (baseUrl, model) => {
+    const data = await request(baseUrl, '/api/show', { method: 'POST', body: { model } });
+    return Array.isArray(data?.capabilities) ? data.capabilities : [];
+};
+
+module.exports = { OllamaError, listModels, getVersion, chatJson, loadModel, getCapabilities, normalizeUrl };

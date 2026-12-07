@@ -20,6 +20,7 @@ import ModuleBuilderDashboard from '../../admin/views/ModuleBuilderDashboard';
 import TemplateManager from '../../admin/views/TemplateManager';
 import ValueListManager from '../../admin/views/ValueListManager';
 import EmailListManager from '../../emails/views/EmailListManager';
+import DocumentAiSearchView from '../../documents/views/DocumentAiSearchView';
 import DynamicModuleManager from '../../dynamic-modules/views/DynamicModuleManager';
 import ReportBuilderView from '../../reports/views/ReportBuilderView';
 import api from '../../../api';
@@ -71,7 +72,7 @@ const adminHubOptions = [
         id: 'ai_settings',
         path: '/admin/ai-settings',
         text: 'AI Search Settings',
-        desc: 'Set the Ollama server address and model used to search the emails with AI and flag the pertinent ones.',
+        desc: 'Set the Ollama server address and the models used to search emails and documents with AI and flag the pertinent ones.',
         icon: <AutoAwesomeIcon sx={{ fontSize: 40, color: '#14b8a6' }} />
     },
     {
@@ -145,6 +146,7 @@ function DashboardRoot({ user, onLogout }) {
                 <Route path="login" element={<Navigate to="/dashboard" replace />} />
                 <Route path="dashboard" element={<DashboardHomeView />} />
                 <Route path="emails" element={<EmailListManager />} />
+                <Route path="documents" element={<DocumentAiSearchView />} />
                 <Route
                     path="users/*"
                     element={<DynamicModuleManager tableName="users" displayName="User Application Accounts" basePath="/users" />}

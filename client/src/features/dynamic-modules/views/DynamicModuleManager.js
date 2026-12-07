@@ -30,6 +30,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import BoltIcon from '@mui/icons-material/Bolt';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import RecordDrawer from './RecordDrawer';
+import DocumentAiSearch from '../../documents/components/DocumentAiSearch';
 import ModuleLogicDialog from '../../admin/components/ModuleLogicDialog';
 import { fetchModuleLogic } from '../../admin/api/moduleLogicApi';
 import { useCurrentUser } from '../../auth/CurrentUserContext';
@@ -180,6 +181,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
     }, [fetchData]);
 
     const { visibleColumns, moveColumn, toggleColumn, resetColumns, isCustomized } = useListColumns(tableName, columns);
+    const hasFileFields = columns.some((col) => col.type === 'FILE');
     // The record link goes on the best name column among the shown ones
     const nameColumns = useMemo(() => getLabelColumns(visibleColumns), [visibleColumns]);
 
@@ -338,6 +340,9 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                     )}
                 </Box>
             </Paper>
+
+            {/* AI search of the files in this module's File fields (hidden while AI search isn't set up) */}
+            {hasFileFields && <DocumentAiSearch key={tableName} moduleTable={tableName} />}
 
             {/* Filter Control Section */}
             <Collapse in={showFilters}>
