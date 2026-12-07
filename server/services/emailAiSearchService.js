@@ -21,6 +21,8 @@ const PAGE_SIZE = 25;
 const CONCURRENCY = 2;
 // Stop when the model keeps failing (wrong model name, server gone) instead of failing every email
 const MAX_CONSECUTIVE_ERRORS = 5;
+// Extra attempts for an email whose request timed out or couldn't reach Ollama, and the pause before each
+const RETRY_DELAYS_MS = [3000, 10000];
 const FLAG_STATUSES = ['pending', 'confirmed', 'dismissed'];
 
 // The user reviews every flag afterwards, so a missed email costs more than a borderline flag
@@ -69,6 +71,20 @@ const toSearch = (row) => ({
 });
 
 const isPertinent = (value) => value === true || String(value).toLowerCase() === 'true';
+
+const isTransient = (err) => err?.code === 'timeout' || err?.code === 'unreachable';
+
+// Resolves after `ms`, or as soon as `signal` aborts
+const pause = (ms, signal) => new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', done);
+        resolve();
+    }
+    signal.addEventListener('abort', done, { once: true });
+});
 
 class EmailAiSearchService {
     constructor() {
@@ -180,14 +196,27 @@ class EmailAiSearchService {
         ].join('\n');
     }
 
-    async evaluateEmail(query, email, settings, signal) {
-        const verdict = await ollamaService.chatJson(settings.ollamaUrl, {
-            model: settings.model,
-            system: SYSTEM_PROMPT,
-            prompt: await this.buildEmailPrompt(query, email, settings.maxChars),
-            format: VERDICT_FORMAT,
-            signal
-        });
+    // Asks the model about one email, retrying timeouts and dropped connections; `onTimeout` is told of each timeout
+    async evaluateEmail(query, email, settings, signal, onTimeout = () => {}) {
+        const prompt = await this.buildEmailPrompt(query, email, settings.maxChars);
+        let verdict;
+        for (let attempt = 0; ; attempt += 1) {
+            try {
+                verdict = await ollamaService.chatJson(settings.ollamaUrl, {
+                    model: settings.model,
+                    system: SYSTEM_PROMPT,
+                    prompt,
+                    format: VERDICT_FORMAT,
+                    signal
+                });
+                break;
+            } catch (err) {
+                if (err.code === 'timeout') onTimeout();
+                if (signal.aborted || !isTransient(err) || attempt >= RETRY_DELAYS_MS.length) throw err;
+                await pause(RETRY_DELAYS_MS[attempt], signal);
+                if (signal.aborted) throw err;
+            }
+        }
         return {
             pertinent: isPertinent(verdict?.pertinent),
             reason: String(verdict?.reason || '').trim().slice(0, 1000)
@@ -204,7 +233,23 @@ class EmailAiSearchService {
             [status, message, searchId]
         );
 
+        // Drops to one request at a time once Ollama times out: it is not keeping up with parallel requests
+        let concurrency = CONCURRENCY;
+        const onTimeout = () => {
+            if (concurrency > 1) console.warn(`AI search ${searchId}: Ollama timed out, evaluating one email at a time`);
+            concurrency = 1;
+        };
+
         try {
+            // Load the model first so the first emails don't time out while it loads (a failure here is
+            // not fatal: the emails' own requests report it)
+            try {
+                await ollamaService.loadModel(settings.ollamaUrl, { model: settings.model, signal });
+            } catch (err) {
+                if (signal.aborted) return finish('cancelled');
+                console.warn(`AI search ${searchId}: could not preload the model: ${err.message}`);
+            }
+
             for (;;) {
                 const emails = await executeQuery(
                     `SELECT id, sender_email, subject, received_at, snippet, raw_body FROM unread_emails WHERE id > ? ORDER BY id ASC LIMIT ?`,
@@ -215,11 +260,11 @@ class EmailAiSearchService {
 
                 // Evaluates the page CONCURRENCY emails at a time
                 const queue = [...emails];
-                const worker = async () => {
-                    while (queue.length && !signal.aborted && consecutiveErrors < MAX_CONSECUTIVE_ERRORS) {
+                const worker = async (index) => {
+                    while (index < concurrency && queue.length && !signal.aborted && consecutiveErrors < MAX_CONSECUTIVE_ERRORS) {
                         const email = queue.shift();
                         try {
-                            const { pertinent, reason } = await this.evaluateEmail(query, email, settings, signal);
+                            const { pertinent, reason } = await this.evaluateEmail(query, email, settings, signal, onTimeout);
                             consecutiveErrors = 0;
                             if (pertinent) {
                                 await executeQuery(
@@ -244,7 +289,7 @@ class EmailAiSearchService {
                         }
                     }
                 };
-                await Promise.all(Array.from({ length: CONCURRENCY }, worker));
+                await Promise.all(Array.from({ length: concurrency }, (_, index) => worker(index)));
 
                 if (signal.aborted) return finish('cancelled');
                 if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {

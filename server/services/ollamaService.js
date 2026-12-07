@@ -4,15 +4,24 @@
  */
 
 class OllamaError extends Error {
-    constructor(message, status = 502) {
+    constructor(message, status = 502, code = '') {
         super(message);
         this.status = status;
+        // 'timeout' | 'unreachable' | '' — lets callers retry the transient failures
+        this.code = code;
     }
 }
 
 const DEFAULT_TIMEOUT_MS = 10000;
 // A cold model can take a while to load into memory before answering the first prompt
 const CHAT_TIMEOUT_MS = 180000;
+// Loading a big model from disk can take minutes on slow hardware
+const LOAD_TIMEOUT_MS = 300000;
+// Keeps the model in memory between emails, so it isn't reloaded mid-search
+const KEEP_ALIVE = '30m';
+// The verdict is a short JSON object: a cap stops a model that rambles (or pads JSON with
+// whitespace forever) from running into the timeout
+const MAX_ANSWER_TOKENS = 400;
 
 const normalizeUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
 
@@ -35,8 +44,8 @@ const request = async (baseUrl, path, { method = 'GET', body, timeoutMs = DEFAUL
         });
     } catch (err) {
         if (signal?.aborted) throw new OllamaError('Cancelled.', 499);
-        if (err.name === 'TimeoutError') throw new OllamaError(`Ollama at ${url} did not answer in time.`);
-        throw new OllamaError(`Can't reach Ollama at ${url} (${err.cause?.code || err.message}). Check that it is running and the address is right.`);
+        if (err.name === 'TimeoutError') throw new OllamaError(`Ollama at ${url} did not answer in time.`, 504, 'timeout');
+        throw new OllamaError(`Can't reach Ollama at ${url} (${err.cause?.code || err.message}). Check that it is running and the address is right.`, 502, 'unreachable');
     }
 
     const text = await res.text();
@@ -68,16 +77,17 @@ const getVersion = async (baseUrl) => (await request(baseUrl, '/api/version'))?.
  * One non-streamed chat turn. `format` is a JSON schema the answer must follow; the parsed object is
  * returned. Temperature 0 so the same email and query get the same verdict.
  */
-const chatJson = async (baseUrl, { model, system, prompt, format, signal }) => {
+const chatJson = async (baseUrl, { model, system, prompt, format, signal, timeoutMs = CHAT_TIMEOUT_MS }) => {
     const data = await request(baseUrl, '/api/chat', {
         method: 'POST',
-        timeoutMs: CHAT_TIMEOUT_MS,
+        timeoutMs,
         signal,
         body: {
             model,
             stream: false,
             format,
-            options: { temperature: 0, num_ctx: 8192 },
+            keep_alive: KEEP_ALIVE,
+            options: { temperature: 0, num_ctx: 8192, num_predict: MAX_ANSWER_TOKENS },
             messages: [
                 { role: 'system', content: system },
                 { role: 'user', content: prompt }
@@ -97,4 +107,17 @@ const chatJson = async (baseUrl, { model, system, prompt, format, signal }) => {
     }
 };
 
-module.exports = { OllamaError, listModels, getVersion, chatJson, normalizeUrl };
+/*
+ * Loads the model into memory without generating anything (a generate call with no prompt), so the
+ * first emails of a search don't spend their timeout waiting for the load.
+ */
+const loadModel = async (baseUrl, { model, signal }) => {
+    await request(baseUrl, '/api/generate', {
+        method: 'POST',
+        timeoutMs: LOAD_TIMEOUT_MS,
+        signal,
+        body: { model, keep_alive: KEEP_ALIVE, options: { num_ctx: 8192 } }
+    });
+};
+
+module.exports = { OllamaError, listModels, getVersion, chatJson, loadModel, normalizeUrl };

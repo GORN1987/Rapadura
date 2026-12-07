@@ -14,14 +14,18 @@ const decodeHtmlStrings = (htmlString) => {
 };
 
 // --- Email Card Sub-component ---
-const EmailCard = ({ email, onViewFull, aiFlag }) => {
+const EmailCard = ({ email, onViewFull, aiFlag, onToggleReviewed, reviewBusy }) => {
   const sender = email.sender_email || 'Unknown Sender';
   const snippet = email.snippet || 'No content preview available.';
   const date = email.received_at ? new Date(email.received_at).toLocaleDateString() : 'Unknown Date';
   const cleanSubject = decodeHtmlStrings(email.subject || 'No Subject');
+  const reviewed = Boolean(email.reviewed_at);
+  const reviewedTitle = reviewed
+    ? `Reviewed${email.reviewed_by_name ? ` by ${email.reviewed_by_name}` : ''} on ${new Date(email.reviewed_at).toLocaleString()}`
+    : '';
 
   return (
-    <div style={{ ...styles.card, ...(aiFlag && aiFlag.status !== 'dismissed' ? styles.flaggedCard : {}) }}>
+    <div style={{ ...styles.card, ...(aiFlag && aiFlag.status !== 'dismissed' ? styles.flaggedCard : {}), ...(reviewed ? styles.reviewedCard : {}) }}>
       {aiFlag && aiFlag.status !== 'dismissed' && (
         <div style={styles.flagBadge} title={aiFlag.reason}>
           ✦ AI flagged{aiFlag.status === 'confirmed' ? ' · confirmed' : ' · to review'}
@@ -35,7 +39,17 @@ const EmailCard = ({ email, onViewFull, aiFlag }) => {
       <div style={styles.content}>
         {snippet.length > 150 ? snippet.substring(0, 150) + '...' : snippet}
       </div>
-      <button style={styles.readButton} onClick={() => onViewFull(email)}>View Full Email</button>
+      <div style={styles.actions}>
+        <button style={styles.readButton} onClick={() => onViewFull(email)}>View Full Email</button>
+        {reviewed && <span style={styles.reviewedBadge} title={reviewedTitle}>✓ {reviewedTitle}</span>}
+        <button
+          style={{ ...(reviewed ? styles.unreviewButton : styles.reviewButton), ...(reviewBusy ? styles.busyButton : {}) }}
+          onClick={() => onToggleReviewed(email, !reviewed)}
+          disabled={reviewBusy}
+        >
+          {reviewed ? 'Mark as not reviewed' : '✓ Mark as reviewed'}
+        </button>
+      </div>
     </div>
   );
 };
@@ -46,6 +60,8 @@ function EmailListManager() {
   const [error, setError] = useState(null);
   const [emails, setEmails] = useState([]);
   const [selectedEmail, setSelectedEmail] = useState(null);
+  // Ids of the emails whose review is being saved
+  const [reviewBusy, setReviewBusy] = useState(() => new Set());
   // Flags of the AI search open in the review drawer, by email id
   const [aiFlags, setAiFlags] = useState([]);
   const aiFlagsByEmail = useMemo(() => new Map(aiFlags.map((f) => [f.emailId, f])), [aiFlags]);
@@ -82,6 +98,23 @@ function EmailListManager() {
     fetchEmails();
   }, [currentPage, sortOrder]); // <-- Dependency array triggers backend fetches
 
+  const toggleReviewed = async (email, reviewed) => {
+    setReviewBusy((prev) => new Set(prev).add(email.id));
+    try {
+      const { data } = await api.put(`emails/${email.id}/review`, { reviewed });
+      const review = { reviewed_at: data.reviewed_at, reviewed_by: data.reviewed_by, reviewed_by_name: data.reviewed_by_name };
+      setEmails((prev) => prev.map((e) => (e.id === email.id ? { ...e, ...review } : e)));
+    } catch (err) {
+      window.alert(err.response?.data?.message || 'Could not update the email. Please try again.');
+    } finally {
+      setReviewBusy((prev) => {
+        const next = new Set(prev);
+        next.delete(email.id);
+        return next;
+      });
+    }
+  };
+
   const toggleSortOrder = () => {
     setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'));
     setCurrentPage(1); // Force reset view step boundaries back to page 1
@@ -106,7 +139,14 @@ function EmailListManager() {
       ) : (
         <div style={styles.listContainer}>
           {emails.map((email, index) => (
-            <EmailCard key={email.id || index} email={email} onViewFull={setSelectedEmail} aiFlag={aiFlagsByEmail.get(email.id)} />
+            <EmailCard
+              key={email.id || index}
+              email={email}
+              onViewFull={setSelectedEmail}
+              aiFlag={aiFlagsByEmail.get(email.id)}
+              onToggleReviewed={toggleReviewed}
+              reviewBusy={reviewBusy.has(email.id)}
+            />
           ))}
         </div>
       )}
@@ -167,6 +207,12 @@ const styles = {
     date: { fontSize: '0.85em', color: 'var(--app-text-secondary)' },
     subject: { fontSize: '1.1em', fontWeight: 'bold', marginBottom: '10px', color: 'var(--app-primary)' },
     content: { fontSize: '0.95em', color: 'var(--app-text-secondary)', marginBottom: '15px', lineHeight: '1.4' },
+    actions: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' },
+    reviewButton: { marginLeft: 'auto', backgroundColor: 'transparent', color: 'var(--app-primary)', border: '1px solid var(--app-primary)', padding: '7px 14px', borderRadius: '5px', cursor: 'pointer', whiteSpace: 'nowrap' },
+    unreviewButton: { marginLeft: 'auto', backgroundColor: 'transparent', color: 'var(--app-text-secondary)', border: '1px solid var(--app-divider)', padding: '7px 14px', borderRadius: '5px', cursor: 'pointer', whiteSpace: 'nowrap' },
+    busyButton: { opacity: 0.6, cursor: 'wait' },
+    reviewedBadge: { fontSize: '0.85em', fontWeight: 'bold', color: '#22c55e' },
+    reviewedCard: { opacity: 0.85 },
     readButton: { backgroundColor: 'var(--app-primary)', color: 'var(--app-primary-contrast)', border: 'none', padding: '8px 15px', borderRadius: '5px', cursor: 'pointer' },
     errorText: { color: 'red', fontSize: '1.1em' },
     paginationContainer: { display: 'flex', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginTop: '20px' },

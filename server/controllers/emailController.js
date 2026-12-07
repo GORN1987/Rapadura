@@ -45,6 +45,22 @@ class EmailController {
         }
     }
 
+    // PUT /emails/:id/review  { reviewed: true | false }
+    async setReviewed(req, res) {
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0) {
+            return res.status(400).json({ success: false, message: 'Invalid email id.' });
+        }
+        try {
+            const review = await emailService.setReviewed(id, req.body?.reviewed !== false, req.user?.id);
+            if (!review) return res.status(404).json({ success: false, message: 'Email not found.' });
+            return res.json({ success: true, ...review });
+        } catch (error) {
+            console.error(`Failed to update the review of email ${id}:`, error);
+            return res.status(500).json({ success: false, message: 'Failed to update the email.' });
+        }
+    }
+
     async getEmails(req, res) {
         try {
             const page = parseInt(req.query.page, 10) || 1;

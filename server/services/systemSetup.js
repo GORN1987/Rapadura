@@ -271,6 +271,9 @@ const runSystemSetup = async () => {
     await mcpOAuth.ensureTables();
     await aiSettingsService.ensureTable();
     await emailAiSearchService.ensureTables();
+    // Emails a user marked as reviewed in the email list
+    await addColumnIfMissing('unread_emails', 'reviewed_at', 'DATETIME NULL');
+    await addColumnIfMissing('unread_emails', 'reviewed_by', 'INT NULL');
     await ensureStandardDateFields();
 };
 
