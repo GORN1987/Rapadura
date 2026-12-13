@@ -14,6 +14,7 @@ import StopIcon from '@mui/icons-material/Stop';
 import {
     cancelAiSearch, deleteAiSearch, fetchAiSearch, fetchAiSearches, setAiFlagStatus, startAiSearch
 } from '../api/emailAiSearchApi';
+import { formatDuration, timingText } from '../../../utils/aiSearchTiming';
 
 const POLL_MS = 2500;
 
@@ -277,6 +278,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
                             <Typography variant="body2" color="text.secondary">
                                 Reading emails for “{search.query}” · {search.processed}/{search.total} · {search.flagged} flagged
+                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
                             </Typography>
                             <Button size="small" color="inherit" startIcon={<StopIcon />} onClick={cancel} sx={{ textTransform: 'none' }}>
                                 Cancel
@@ -318,6 +320,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                         <Typography variant="body2" noWrap>{s.query}</Typography>
                                         <Typography variant="caption" color="text.secondary">
                                             {formatDate(s.createdAt)} · {s.flagged} flagged{s.pending ? ` · ${s.pending} to review` : ''}
+                                            {s.status !== 'running' && s.durationSeconds != null ? ` · took ${formatDuration(s.durationSeconds)}` : ''}
                                         </Typography>
                                     </Box>
                                 </MenuItem>
@@ -336,6 +339,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                             <Typography variant="caption" color="text.secondary">
                                 {search.processed}/{search.total} emails read · {search.flagged} flagged
                                 {search.errors ? ` · ${search.errors} not evaluated` : ''}
+                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
                             </Typography>
                             {isRunning && <CircularProgress size={14} />}
                         </Stack>

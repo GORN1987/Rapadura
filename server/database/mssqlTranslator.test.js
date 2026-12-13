@@ -26,6 +26,11 @@ describe('mssqlTranslator', () => {
         expect(text).toBe('SELECT l.* FROM (SELECT * FROM t ORDER BY id DESC OFFSET @p1 ROWS FETCH NEXT @p0 ROWS ONLY) l ORDER BY l.id');
     });
 
+    test('TIMESTAMPDIFF in seconds becomes DATEDIFF', () => {
+        expect(translate('SELECT TIMESTAMPDIFF(SECOND, a, COALESCE(b, CURRENT_TIMESTAMP)) AS d FROM t').text)
+            .toBe('SELECT DATEDIFF(second, a, COALESCE(b, CURRENT_TIMESTAMP)) AS d FROM t');
+    });
+
     test('date arithmetic and functions', () => {
         expect(translate('DELETE FROM t WHERE created_at < NOW() - INTERVAL ? DAY', [7]).text)
             .toBe('DELETE FROM t WHERE created_at < DATEADD(day, -(@p0), GETDATE())');

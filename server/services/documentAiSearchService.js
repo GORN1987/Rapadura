@@ -78,8 +78,13 @@ const toSearch = (row) => ({
     skipped: row.skipped_count,
     error: row.error_message || '',
     createdAt: row.created_at,
-    finishedAt: row.finished_at
+    finishedAt: row.finished_at,
+    // Seconds from the start to the end (to now while running); the average per item is this / processed
+    durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds)
 });
+
+// Duration of a search row (alias s), by the database's clock so it doesn't depend on time zones
+const DURATION_COLUMN = 'TIMESTAMPDIFF(SECOND, s.created_at, COALESCE(s.finished_at, CURRENT_TIMESTAMP)) AS duration_seconds';
 
 const isPertinent = (value) => value === true || String(value).toLowerCase() === 'true';
 
@@ -226,7 +231,7 @@ class DocumentAiSearchService {
     }
 
     async getSearchRow(searchId, user) {
-        const rows = await executeQuery(`SELECT * FROM \`${SEARCHES_TABLE}\` WHERE id = ?`, [searchId]);
+        const rows = await executeQuery(`SELECT s.*, ${DURATION_COLUMN} FROM \`${SEARCHES_TABLE}\` s WHERE s.id = ?`, [searchId]);
         if (!rows.length) fail('Search not found.', 404);
         if (!user.is_admin && rows[0].user_id !== user.id) fail('Search not found.', 404);
         return rows[0];
@@ -451,7 +456,7 @@ class DocumentAiSearchService {
     // The user's latest searches (all, or those of `moduleTable`), with how many flags still wait for review
     async listSearches(user, { moduleTable = null, limit = 20 } = {}) {
         const rows = await executeQuery(
-            `SELECT s.*, (SELECT COUNT(*) FROM \`${FLAGS_TABLE}\` f WHERE f.search_id = s.id AND f.status = 'pending') AS pending_count
+            `SELECT s.*, ${DURATION_COLUMN}, (SELECT COUNT(*) FROM \`${FLAGS_TABLE}\` f WHERE f.search_id = s.id AND f.status = 'pending') AS pending_count
              FROM \`${SEARCHES_TABLE}\` s WHERE s.user_id = ?${moduleTable ? ' AND s.module_table = ?' : ''} ORDER BY s.id DESC LIMIT ?`,
             moduleTable ? [user.id, moduleTable, Number(limit)] : [user.id, Number(limit)]
         );

@@ -21,6 +21,7 @@ import TemplateManager from '../../admin/views/TemplateManager';
 import ValueListManager from '../../admin/views/ValueListManager';
 import EmailListManager from '../../emails/views/EmailListManager';
 import DocumentAiSearchView from '../../documents/views/DocumentAiSearchView';
+import AssistantWidget from '../../assistant/components/AssistantWidget';
 import DynamicModuleManager from '../../dynamic-modules/views/DynamicModuleManager';
 import ReportBuilderView from '../../reports/views/ReportBuilderView';
 import api from '../../../api';
@@ -72,7 +73,7 @@ const adminHubOptions = [
         id: 'ai_settings',
         path: '/admin/ai-settings',
         text: 'AI Search Settings',
-        desc: 'Set the Ollama server address and the models used to search emails and documents with AI and flag the pertinent ones.',
+        desc: 'Set the Ollama server and models of the email and document AI searches, and the name, avatar and model of the assistant.',
         icon: <AutoAwesomeIcon sx={{ fontSize: 40, color: '#14b8a6' }} />
     },
     {
@@ -179,6 +180,8 @@ function DashboardRoot({ user, onLogout }) {
                     }
                 />
             </Routes>
+            {/* The AI assistant, at the bottom right of every page */}
+            <AssistantWidget />
         </DashboardLayout>
     );
 }

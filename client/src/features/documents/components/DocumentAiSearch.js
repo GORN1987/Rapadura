@@ -21,6 +21,7 @@ import {
     setDocumentAiFlagStatus, startDocumentAiSearch
 } from '../api/documentAiSearchApi';
 import { getUploadedFileUrl } from '../../dynamic-modules/api/moduleRecordsApi';
+import { formatDuration, timingText } from '../../../utils/aiSearchTiming';
 
 const POLL_MS = 2500;
 
@@ -347,6 +348,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
                         <Typography variant="body2" color="text.secondary">
                             Reading documents for “{search.query}” · {search.processed}/{search.total} · {search.flagged} flagged
+                            {timingText(search, 'document') && ` · ${timingText(search, 'document')}`}
                         </Typography>
                         <Button size="small" color="inherit" startIcon={<StopIcon />} onClick={cancel} sx={{ textTransform: 'none' }}>
                             Cancel
@@ -378,6 +380,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                                     <Typography variant="body2" noWrap>{s.query}</Typography>
                                     <Typography variant="caption" color="text.secondary">
                                         {formatDate(s.createdAt)} · {s.flagged} flagged{s.pending ? ` · ${s.pending} to review` : ''}
+                                        {s.status !== 'running' && s.durationSeconds != null ? ` · took ${formatDuration(s.durationSeconds)}` : ''}
                                     </Typography>
                                 </Box>
                             </MenuItem>
@@ -399,6 +402,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                             {search.skipped ? ` · ${search.skipped} skipped` : ''}
                             {search.errors ? ` · ${search.errors} not evaluated` : ''}
                             {search.visionModel ? ` · pictures read by ${search.visionModel}` : ''}
+                            {timingText(search, 'document') && ` · ${timingText(search, 'document')}`}
                         </Typography>
                         {isRunning && <CircularProgress size={14} />}
                     </Stack>

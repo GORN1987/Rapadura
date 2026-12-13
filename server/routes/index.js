@@ -19,6 +19,7 @@ const moduleActionRoutes = require('./moduleActionRoutes');
 const emailLogRoutes = require('./emailLogRoutes');
 const emailAiSearchRoutes = require('./emailAiSearchRoutes');
 const documentAiSearchRoutes = require('./documentAiSearchRoutes');
+const assistantRoutes = require('./assistantRoutes');
 const aiSettingsRoutes = require('./aiSettingsRoutes');
 
 const router = express.Router();
@@ -38,6 +39,7 @@ router.use('/reports', verifyToken, reportRoutes);
 router.use('/module-actions', verifyToken, moduleActionRoutes);
 router.use('/email-ai-search', verifyToken, emailAiSearchRoutes);
 router.use('/document-ai-search', verifyToken, documentAiSearchRoutes);
+router.use('/assistant', verifyToken, assistantRoutes);
 
 // Admin only
 router.use('/relationships', verifyToken, requireAdmin, relationshipRoutes);

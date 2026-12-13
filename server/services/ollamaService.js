@@ -80,9 +80,27 @@ const getVersion = async (baseUrl) => (await request(baseUrl, '/api/version'))?.
  * returned. Temperature 0 so the same email and query get the same verdict. `images` (base64 PNG/JPEG,
  * for vision models) go with the prompt; pictures take room in the context, so `numCtx` can raise it.
  */
+// baseUrl|model → { at, thinks }: whether the model reasons before answering (Ollama "thinking")
+const thinkingCache = new Map();
+const THINKING_CACHE_MS = 5 * 60 * 1000;
+
+const canThink = async (baseUrl, model) => {
+    const key = `${baseUrl}|${model}`;
+    const cached = thinkingCache.get(key);
+    if (cached && Date.now() - cached.at < THINKING_CACHE_MS) return cached.thinks;
+    let thinks = false;
+    try {
+        thinks = (await getCapabilities(baseUrl, model)).includes('thinking');
+    } catch (e) { /* unknown: leave Ollama's default */ }
+    thinkingCache.set(key, { at: Date.now(), thinks });
+    return thinks;
+};
+
 const chatJson = async (baseUrl, {
     model, system, prompt, format, images, signal, timeoutMs = CHAT_TIMEOUT_MS, numCtx = DEFAULT_NUM_CTX
 }) => {
+    // A thinking model would otherwise spend the answer budget reasoning and may never write the JSON
+    const think = await canThink(baseUrl, model) ? false : undefined;
     const data = await request(baseUrl, '/api/chat', {
         method: 'POST',
         timeoutMs,
@@ -91,6 +109,7 @@ const chatJson = async (baseUrl, {
             model,
             stream: false,
             format,
+            ...(think !== undefined && { think }),
             keep_alive: KEEP_ALIVE,
             options: { temperature: 0, num_ctx: numCtx, num_predict: MAX_ANSWER_TOKENS },
             messages: [
@@ -108,8 +127,40 @@ const chatJson = async (baseUrl, {
         if (match) {
             try { return JSON.parse(match[0]); } catch (e2) { /* fall through */ }
         }
+        if (data?.done_reason === 'length') {
+            throw new OllamaError(content
+                ? `The model's answer was cut off before it finished: ${content.slice(0, 200)}`
+                : 'The model ran out of answer space before answering (it spent it reasoning).');
+        }
+        if (!content.trim()) throw new OllamaError('The model gave an empty answer.');
         throw new OllamaError(`The model's answer was not valid JSON: ${content.slice(0, 200)}`);
     }
+};
+
+/*
+ * One non-streamed chat turn with tools (function calling): resolves to the assistant message,
+ * { content, tool_calls?: [{ id?, function: { name, arguments } }] }. `messages` is the whole
+ * conversation (system, user, assistant and tool messages). `think: false` skips the reasoning
+ * phase of thinking models, which would only make each step slower.
+ */
+const chatWithTools = async (baseUrl, {
+    model, messages, tools, think, signal, timeoutMs = CHAT_TIMEOUT_MS, numCtx = DEFAULT_NUM_CTX, maxTokens = 1024
+}) => {
+    const data = await request(baseUrl, '/api/chat', {
+        method: 'POST',
+        timeoutMs,
+        signal,
+        body: {
+            model,
+            stream: false,
+            keep_alive: KEEP_ALIVE,
+            ...(think !== undefined && { think }),
+            options: { temperature: 0, num_ctx: numCtx, num_predict: maxTokens },
+            messages,
+            tools
+        }
+    });
+    return data?.message || { role: 'assistant', content: '' };
 };
 
 /*
@@ -131,4 +182,4 @@ const getCapabilities = async (baseUrl, model) => {
     return Array.isArray(data?.capabilities) ? data.capabilities : [];
 };
 
-module.exports = { OllamaError, listModels, getVersion, chatJson, loadModel, getCapabilities, normalizeUrl };
+module.exports = { OllamaError, listModels, getVersion, chatJson, chatWithTools, loadModel, getCapabilities, normalizeUrl };
