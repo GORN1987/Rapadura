@@ -9,6 +9,7 @@ const moduleService = require('./moduleService');
 const valueListService = require('./valueListService');
 const emailAccountService = require('./emailAccountService');
 const moduleLogicService = require('./moduleLogicService');
+const workflowService = require('./workflowService');
 const emailLogService = require('./emailLogService');
 const mcpOAuth = require('../mcp/oauthProvider');
 const aiSettingsService = require('./aiSettingsService');
@@ -268,6 +269,7 @@ const runSystemSetup = async () => {
     await uploadService.ensureDirectory();
     await emailAccountService.ensureTable();
     await moduleLogicService.ensureTable();
+    await workflowService.ensureTable();
     await emailLogService.ensureTables();
     await mcpOAuth.ensureTables();
     await aiSettingsService.ensureTable();

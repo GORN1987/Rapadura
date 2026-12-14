@@ -223,8 +223,9 @@ class ModuleController {
 
         try {
             if (!(await ensureRecordAccess(req, res))) return undefined;
-            await moduleService.updateModuleRecord(tableName, id, recordData, { user: req.user });
-            return res.json({ success: true, message: 'Dynamic engine data matrix row updated successfully.' });
+            const result = await moduleService.updateModuleRecord(tableName, id, recordData, { user: req.user });
+            // Messages of the module's workflows, shown to the user
+            return res.json({ success: true, message: 'Dynamic engine data matrix row updated successfully.', workflowMessages: result?.workflowMessages || [] });
         } catch (error) {
             console.error(`Dynamic record adjustment failure on "${tableName}" for ID ${id}:`, error);
             return res.status(500).json({ success: false, message: error.message });
@@ -338,7 +339,7 @@ class ModuleController {
         const recordData = stripAdminOnlyFields(req);
         try {
             const result = await moduleService.insertModuleRecord(tableName, recordData, { user: req.user });
-            return res.json({ success: true, id: result.insertId, message: 'Dynamic engine data matrix updated successfully.' });
+            return res.json({ success: true, id: result.insertId, message: 'Dynamic engine data matrix updated successfully.', workflowMessages: result.workflowMessages || [] });
         } catch (error) {
             console.error(`Dynamic record deployment failure on "${tableName}":`, error);
             return res.status(500).json({ success: false, message: error.message });

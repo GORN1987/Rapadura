@@ -1,0 +1,32 @@
+import api from '../../../api';
+
+// Every workflow ({ id, name, module_name, moduleDisplayName, description, enabled, stepCount, date_modified }),
+// or only the ones of `moduleName`
+export const fetchWorkflows = async (moduleName = null) => {
+    const res = await api.get('workflows', { params: moduleName ? { module: moduleName } : {} });
+    return res.data?.workflows || [];
+};
+
+// { id, name, module_name, description, enabled, definition: { nodes, edges }, problems }
+export const fetchWorkflow = async (id) => {
+    const res = await api.get(`workflows/${id}`);
+    return res.data?.workflow || null;
+};
+
+// What the designer needs about a module: { module, fields, emailAccounts, operators }
+export const fetchWorkflowMeta = async (tableName) => {
+    const res = await api.get(`workflows/meta/${tableName}`);
+    return res.data;
+};
+
+// { name, module_name, description, enabled, definition }; resolves to { id, problems }
+export const saveWorkflow = async (id, payload) => {
+    if (id) {
+        const res = await api.put(`workflows/${id}`, payload);
+        return { id, problems: res.data?.problems || [] };
+    }
+    const res = await api.post('workflows', payload);
+    return { id: res.data?.id, problems: res.data?.problems || [] };
+};
+
+export const deleteWorkflow = (id) => api.delete(`workflows/${id}`);

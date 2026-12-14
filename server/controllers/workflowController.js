@@ -1,0 +1,79 @@
+const workflowService = require('../services/workflowService');
+
+const sendError = (res, error, context) => {
+    if (error instanceof workflowService.WorkflowError) {
+        return res.status(error.status).json({ success: false, message: error.message });
+    }
+    console.error(`${context}:`, error);
+    return res.status(500).json({ success: false, message: `${context}.` });
+};
+
+class WorkflowController {
+    // GET /api/workflows?module=<table> — every workflow, or the module's
+    async list(req, res) {
+        try {
+            const workflows = await workflowService.list(req.query.module ? String(req.query.module) : null);
+            return res.json({ success: true, workflows });
+        } catch (error) {
+            return sendError(res, error, 'Failed to load workflows');
+        }
+    }
+
+    // GET /api/workflows/meta/:tableName — fields and email accounts for the designer
+    async meta(req, res) {
+        try {
+            const meta = await workflowService.getModuleMeta(req.params.tableName);
+            return res.json({ success: true, ...meta });
+        } catch (error) {
+            return sendError(res, error, 'Failed to load the module fields');
+        }
+    }
+
+    async get(req, res) {
+        try {
+            const workflow = await workflowService.get(req.params.id);
+            if (!workflow) return res.status(404).json({ success: false, message: 'Workflow not found.' });
+            return res.json({ success: true, workflow });
+        } catch (error) {
+            return sendError(res, error, 'Failed to load the workflow');
+        }
+    }
+
+    // body: { name, module_name, description, enabled, definition: { nodes, edges } }
+    async create(req, res) {
+        try {
+            const id = await workflowService.create(req.body);
+            const workflow = await workflowService.get(id);
+            return res.status(201).json({ success: true, id, problems: workflow.problems });
+        } catch (error) {
+            return sendError(res, error, 'Failed to save the workflow');
+        }
+    }
+
+    async update(req, res) {
+        try {
+            await workflowService.update(req.params.id, req.body);
+            const workflow = await workflowService.get(req.params.id);
+            return res.json({ success: true, problems: workflow.problems });
+        } catch (error) {
+            return sendError(res, error, 'Failed to save the workflow');
+        }
+    }
+
+    async remove(req, res) {
+        try {
+            await workflowService.remove(req.params.id);
+            return res.json({ success: true });
+        } catch (error) {
+            return sendError(res, error, 'Failed to delete the workflow');
+        }
+    }
+}
+
+const controller = new WorkflowController();
+// Bind methods so they can be passed directly as Express handlers
+for (const name of Object.getOwnPropertyNames(WorkflowController.prototype)) {
+    if (name !== 'constructor') controller[name] = controller[name].bind(controller);
+}
+
+module.exports = controller;

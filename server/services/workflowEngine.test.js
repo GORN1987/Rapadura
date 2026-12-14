@@ -1,0 +1,141 @@
+const engine = require('./workflowEngine');
+
+const start = (config, id = 'start') => ({ id, type: 'start', x: 0, y: 0, label: '', config });
+const step = (id, type, config = {}) => ({ id, type, x: 0, y: 0, label: '', config });
+
+describe('workflowEngine', () => {
+    describe('evaluateCondition', () => {
+        const context = (after, before = null, event = before ? 'update' : 'create') => ({ event, before, after, user: { id: 7 } });
+
+        it('compares values without regard to case and booleans as 1/0', () => {
+            expect(engine.evaluateCondition({ field: 'status', operator: 'equals', value: 'open' }, context({ status: 'Open' }))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'active', operator: 'equals', value: 'true' }, context({ active: 1 }))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'status', operator: 'not_equals', value: 'open' }, context({ status: 'closed' }))).toBe(true);
+        });
+
+        it('compares numbers as numbers', () => {
+            expect(engine.evaluateCondition({ field: 'amount', operator: 'greater_than', value: '100' }, context({ amount: '900.50' }))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'amount', operator: 'less_than', value: '100' }, context({ amount: 20 }))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'amount', operator: 'greater_than', value: '100' }, context({ amount: null }))).toBe(false);
+        });
+
+        it('detects changes between the record before and after the save', () => {
+            const before = { status: 'new', owner: 3 };
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed' }, context({ status: 'won', owner: 3 }, before))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'owner', operator: 'changed' }, context({ status: 'won', owner: 3 }, before))).toBe(false);
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed_to', value: 'won' }, context({ status: 'won' }, before))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed_from', value: 'new' }, context({ status: 'won' }, before))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed_to', value: 'won' }, context({ status: 'won' }, { status: 'won' }))).toBe(false);
+        });
+
+        it('treats a value set on a new record as changed', () => {
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed_to', value: 'won' }, context({ status: 'won' }))).toBe(true);
+            expect(engine.evaluateCondition({ field: 'status', operator: 'changed' }, context({ status: '' }))).toBe(false);
+        });
+
+        it('fills placeholders of condition values', () => {
+            expect(engine.evaluateCondition({ field: 'owner', operator: 'equals', value: '{{current_user_id}}' }, context({ owner: 7 }))).toBe(true);
+        });
+    });
+
+    describe('startMatches', () => {
+        it('checks the event and combines conditions with all / any', () => {
+            const conditions = [
+                { field: 'status', operator: 'equals', value: 'won' },
+                { field: 'amount', operator: 'greater_than', value: '1000' }
+            ];
+            const context = { event: 'update', before: {}, after: { status: 'won', amount: 10 } };
+            expect(engine.startMatches(start({ event: 'update', match: 'all', conditions }), context)).toBe(false);
+            expect(engine.startMatches(start({ event: 'update', match: 'any', conditions }), context)).toBe(true);
+            expect(engine.startMatches(start({ event: 'create', match: 'any', conditions }), context)).toBe(false);
+            expect(engine.startMatches(start({ event: 'save', conditions: [] }), context)).toBe(true);
+        });
+    });
+
+    describe('renderTemplate', () => {
+        it('replaces record fields, linked records and special placeholders', () => {
+            const text = engine.renderTemplate('Hi {{Name}} ({{id}}), owner {{owner.email}}, by {{current_user_email}}{{missing}}', {
+                record: { id: 5, name: 'Acme' },
+                user: { email: 'me@x.com' },
+                related: { owner: { email: 'owner@x.com' } }
+            });
+            expect(text).toBe('Hi Acme (5), owner owner@x.com, by me@x.com');
+        });
+
+        it('never reveals passwords', () => {
+            expect(engine.renderTemplate('{{password}}{{owner.password}}', { record: { password: 'secret' }, related: { owner: { password: 'x' } } })).toBe('');
+        });
+
+        it('lists the relationship fields used by placeholders', () => {
+            expect(engine.relatedFieldsOf('{{owner.email}}', 'x {{Manager.name}} {{status}}')).toEqual(['owner', 'manager']);
+        });
+    });
+
+    describe('plan', () => {
+        const definition = {
+            nodes: [
+                start({ event: 'save', conditions: [{ field: 'status', operator: 'equals', value: 'won' }] }),
+                step('set', 'change_fields'),
+                step('mail', 'send_email'),
+                step('msg', 'show_message'),
+                step('end', 'stop'),
+                step('after_stop', 'show_message'),
+                step('orphan', 'show_message')
+            ],
+            edges: [
+                { from: 'start', to: 'set' },
+                { from: 'set', to: 'mail' },
+                { from: 'set', to: 'msg' },
+                { from: 'mail', to: 'end' },
+                { from: 'msg', to: 'end' },
+                // Loops back: must not run twice
+                { from: 'msg', to: 'set' }
+            ]
+        };
+
+        it('follows the arrows from the matching start events, each step once', () => {
+            const steps = engine.plan(definition, { event: 'update', before: {}, after: { status: 'won' } });
+            expect(steps.map((node) => node.id)).toEqual(['start', 'set', 'mail', 'msg', 'end']);
+        });
+
+        it('runs nothing when no start event matches', () => {
+            expect(engine.plan(definition, { event: 'update', before: {}, after: { status: 'lost' } })).toEqual([]);
+        });
+    });
+
+    describe('sanitizeDefinition', () => {
+        it('keeps known settings and drops unknown ones', () => {
+            const result = engine.sanitizeDefinition({
+                nodes: [
+                    { id: 's', type: 'start', x: 10.4, y: 20, config: { event: 'bogus', conditions: [{ field: 'status', operator: 'is_empty', value: 'x' }, { field: 'bad name', operator: 'equals' }] } },
+                    { id: 'm', type: 'show_message', config: { severity: 'nope', message: 'Hi', extra: 1 } }
+                ],
+                edges: [{ id: 'e1', from: 's', to: 'm' }, { id: 'e2', from: 's', to: 'm' }]
+            }, ['status']);
+            expect(result.nodes[0]).toEqual({ id: 's', type: 'start', x: 10, y: 20, label: '', config: { event: 'save', match: 'all', conditions: [{ field: 'status', operator: 'is_empty', value: '' }] } });
+            expect(result.nodes[1].config).toEqual({ severity: 'info', display: 'toast', title: '', message: 'Hi' });
+            expect(result.edges).toEqual([{ id: 'e1', from: 's', to: 'm' }]);
+        });
+
+        it('rejects arrows leaving a stop event or pointing to a start event', () => {
+            const nodes = [{ id: 's', type: 'start' }, { id: 'x', type: 'stop' }];
+            expect(() => engine.sanitizeDefinition({ nodes, edges: [{ from: 'x', to: 's' }] })).toThrow(engine.WorkflowError);
+        });
+
+        it('rejects fields the module does not have', () => {
+            const nodes = [{ id: 'c', type: 'change_fields', config: { assignments: [{ field: 'nope', value: '1' }] } }];
+            expect(() => engine.sanitizeDefinition({ nodes, edges: [] }, ['status'])).toThrow('"nope"');
+        });
+
+        it('rejects unknown step types and duplicate ids', () => {
+            expect(() => engine.sanitizeDefinition({ nodes: [{ id: 'a', type: 'script' }] })).toThrow(engine.WorkflowError);
+            expect(() => engine.sanitizeDefinition({ nodes: [{ id: 'a', type: 'stop' }, { id: 'a', type: 'stop' }] })).toThrow(engine.WorkflowError);
+        });
+    });
+
+    describe('describeProblems', () => {
+        it('warns about a missing start event and steps that are not linked', () => {
+            expect(engine.describeProblems({ nodes: [step('m', 'show_message')], edges: [] })).toHaveLength(2);
+        });
+    });
+});

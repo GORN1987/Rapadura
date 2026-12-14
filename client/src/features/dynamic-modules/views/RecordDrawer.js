@@ -16,6 +16,7 @@ import ModuleActionDialog from '../components/module-actions/ModuleActionDialog'
 import { fetchModuleActions } from '../api/moduleActionsApi';
 import { getModuleViewComponent } from '../utils/moduleViews';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { showWorkflowMessages } from '../../../utils/workflowMessages';
 import {
     clearDrawerTransition, peekDrawerTransition, prefersReducedMotion, registerOpenDrawer, setDrawerTransition
 } from '../utils/drawerTransitions';
@@ -182,8 +183,10 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
         if (!validateAll(fields)) return;
 
         try {
-            await saveModuleRecord(tableName, isEditingRecord ? recordId : null, formData);
+            const response = await saveModuleRecord(tableName, isEditingRecord ? recordId : null, formData);
             onSave();
+            // Messages of the module's workflows (Admin › Workflows)
+            showWorkflowMessages(dialogs, response?.data?.workflowMessages);
         } catch (error) {
             console.error('Error saving record:', error);
             await dialogs.alert({

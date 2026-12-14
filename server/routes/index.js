@@ -21,6 +21,7 @@ const emailAiSearchRoutes = require('./emailAiSearchRoutes');
 const documentAiSearchRoutes = require('./documentAiSearchRoutes');
 const assistantRoutes = require('./assistantRoutes');
 const aiSettingsRoutes = require('./aiSettingsRoutes');
+const workflowRoutes = require('./workflowRoutes');
 
 const router = express.Router();
 
@@ -48,6 +49,7 @@ router.use('/templates', verifyToken, requireAdmin, templateRoutes);
 router.use('/value-lists', verifyToken, requireAdmin, valueListRoutes);
 router.use('/email-accounts', verifyToken, requireAdmin, emailAccountRoutes);
 router.use('/module-logic', verifyToken, requireAdmin, moduleLogicRoutes);
+router.use('/workflows', verifyToken, requireAdmin, workflowRoutes);
 router.use('/email-logs', verifyToken, requireAdmin, emailLogRoutes);
 router.use('/ai-settings', verifyToken, requireAdmin, aiSettingsRoutes);
 
