@@ -14,9 +14,22 @@ const engine = require('./workflowEngine');
  * Runs happen after the record is saved and before the save request answers, so field changes are
  * in the saved record and messages reach the user who saved it. Emails are sent in the background.
  * A failing workflow never fails the save: the user gets a warning and the error is logged.
+ *
+ * Timer steps pause their branch: the run puts an item in the shared queue (workflow_queue), due at
+ * the end of the timer, and workflowScheduler.js runs the steps after the timer when it is due. The
+ * queue lives in the database so that every server instance polls it; an item is claimed by one
+ * instance only (a conditional UPDATE). Messages of delayed steps can't reach a save that has
+ * long answered: they are sent as in-app notifications to the user who saved.
  */
 
 const TABLE = 'workflows';
+const QUEUE_TABLE = 'workflow_queue';
+// A failing queue item is tried this many times, a minute apart, then marked failed
+const MAX_ATTEMPTS = 3;
+const RETRY_DELAY_MS = 60 * 1000;
+// A claimed item not finished after this long was dropped by a stopped server: it is tried again
+const STALE_LOCK_MS = 10 * 60 * 1000;
+const QUEUE_BATCH = 25;
 const MAX_NAME_LENGTH = 255;
 const IDENTIFIER = /^[a-z0-9_]+$/i;
 // Fields a workflow can't set (managed by the database or never written in plain text)
@@ -27,6 +40,14 @@ const { WorkflowError, fail } = engine;
 
 const clientUrl = () => (process.env.CLIENT_ORIGIN || 'http://localhost:3000').replace(/\/+$/, '');
 const recordLink = (tableName, recordId) => `${clientUrl()}${SYSTEM_MODULE_PATHS[tableName] || `/modules/${tableName}`}/${recordId}`;
+
+const parseJson = (value, fallback) => {
+    try {
+        return value ? JSON.parse(value) : fallback;
+    } catch (err) {
+        return fallback;
+    }
+};
 
 const parseDefinition = (value) => {
     if (!value) return { nodes: [], edges: [] };
@@ -75,6 +96,26 @@ class WorkflowService {
                 KEY idx_workflows_module (module_name)
             )
         `);
+        await executeQuery(`
+            CREATE TABLE IF NOT EXISTS \`${QUEUE_TABLE}\` (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                workflow_id INT NOT NULL,
+                module_name VARCHAR(100) NOT NULL,
+                record_id INT NOT NULL,
+                node_id VARCHAR(64) NOT NULL,
+                start_ids TEXT NULL,
+                user_data TEXT NULL,
+                run_at DATETIME NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'pending',
+                attempts INT NOT NULL DEFAULT 0,
+                locked_at DATETIME NULL,
+                last_error TEXT NULL,
+                date_entered ${SYSTEM_FIELDS.date_entered},
+                date_modified ${SYSTEM_FIELDS.date_modified},
+                KEY idx_workflow_queue_due (status, run_at),
+                KEY idx_workflow_queue_workflow (workflow_id)
+            )
+        `);
     }
 
     // --- Configuration (admin) ---
@@ -85,12 +126,17 @@ class WorkflowService {
             : await executeQuery(`SELECT * FROM \`${TABLE}\` ORDER BY module_name, name`);
         const modules = await executeQuery('SELECT table_name, display_name FROM registry_modules');
         const names = new Map(modules.map((module) => [module.table_name, module.display_name]));
+        const counts = await executeQuery(
+            `SELECT workflow_id, COUNT(*) AS waiting FROM \`${QUEUE_TABLE}\` WHERE status IN ('pending', 'running') GROUP BY workflow_id`
+        );
+        const waiting = new Map(counts.map((row) => [row.workflow_id, Number(row.waiting)]));
         return rows.map((row) => {
             const definition = parseDefinition(row.definition);
             return {
                 ...toRow(row),
                 moduleDisplayName: names.get(row.module_name) || row.module_name,
-                stepCount: (definition.nodes || []).length
+                stepCount: (definition.nodes || []).length,
+                waitingCount: waiting.get(row.id) || 0
             };
         });
     }
@@ -188,11 +234,13 @@ class WorkflowService {
     async remove(id) {
         const existing = await this.get(id);
         if (!existing) fail('Workflow not found.', 404);
+        await executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE workflow_id = ?`, [id]);
         await executeQuery(`DELETE FROM \`${TABLE}\` WHERE id = ?`, [id]);
         this.cache.delete(existing.module_name);
     }
 
     async deleteModuleWorkflows(moduleName) {
+        await executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE module_name = ?`, [moduleName]);
         await executeQuery(`DELETE FROM \`${TABLE}\` WHERE module_name = ?`, [moduleName]);
         this.cache.delete(moduleName);
     }
@@ -227,10 +275,9 @@ class WorkflowService {
 
         for (const workflow of workflows) {
             try {
-                const steps = engine.plan(workflow.definition, context);
-                for (const step of steps) {
-                    await this.runStep(step, workflow, context, messages);
-                }
+                const startIds = engine.matchingStarts(workflow.definition, context).map((node) => node.id);
+                if (!startIds.length) continue;
+                await this.executeSteps(workflow, engine.plan(workflow.definition, context), context, messages, startIds);
             } catch (err) {
                 console.error(`Workflow "${workflow.name}" (#${workflow.id}) failed on ${context.tableName} #${context.recordId}:`, err);
                 messages.push({
@@ -273,6 +320,23 @@ class WorkflowService {
             recordLink: recordLink(context.tableName, context.recordId),
             related
         };
+    }
+
+    // Runs planned steps; timers put what follows them in the queue
+    async executeSteps(workflow, steps, context, messages, startIds) {
+        for (const step of steps) {
+            if (step.type === 'timer') await this.enqueue(workflow, step, context, startIds);
+            else await this.runStep(step, workflow, context, messages);
+        }
+    }
+
+    async enqueue(workflow, timer, context, startIds) {
+        const user = context.user ? { id: context.user.id ?? null, email: context.user.email ?? null, is_admin: Boolean(context.user.is_admin) } : null;
+        await executeQuery(
+            `INSERT INTO \`${QUEUE_TABLE}\` (workflow_id, module_name, record_id, node_id, start_ids, user_data, run_at, status, attempts)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0)`,
+            [workflow.id, context.tableName, context.recordId, timer.id, JSON.stringify(startIds || []), JSON.stringify(user), new Date(Date.now() + engine.delayOf(timer))]
+        );
     }
 
     async runStep(step, workflow, context, messages) {
@@ -349,6 +413,139 @@ class WorkflowService {
                 }
             }
         });
+    }
+
+    // --- Queue of timers (see workflowScheduler.js) ---
+
+    // Items of a workflow still waiting, running or failed, soonest first
+    async listQueue(workflowId) {
+        const rows = await executeQuery(
+            `SELECT id, record_id, node_id, run_at, status, attempts, last_error, date_entered FROM \`${QUEUE_TABLE}\`
+             WHERE workflow_id = ? ORDER BY run_at LIMIT 500`,
+            [workflowId]
+        );
+        return rows.map((row) => ({
+            id: row.id,
+            recordId: row.record_id,
+            nodeId: row.node_id,
+            runAt: row.run_at,
+            status: row.status,
+            attempts: row.attempts,
+            lastError: row.last_error || '',
+            queuedAt: row.date_entered
+        }));
+    }
+
+    async cancelQueueItem(itemId) {
+        const result = await executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE id = ? AND status <> 'running'`, [itemId]);
+        if (!result.affectedRows) fail('This item is running or no longer in the queue.', 404);
+    }
+
+    // Makes a waiting (or failed) item due now
+    async runQueueItemNow(itemId) {
+        const result = await executeQuery(
+            `UPDATE \`${QUEUE_TABLE}\` SET run_at = ?, status = 'pending', attempts = 0, last_error = NULL WHERE id = ? AND status IN ('pending', 'failed')`,
+            [new Date(), itemId]
+        );
+        if (!result.affectedRows) fail('This item is running or no longer in the queue.', 404);
+    }
+
+    // Items claimed by a server that stopped before finishing them go back to the queue
+    async releaseStaleItems() {
+        await executeQuery(
+            `UPDATE \`${QUEUE_TABLE}\` SET status = 'pending', locked_at = NULL WHERE status = 'running' AND locked_at < ?`,
+            [new Date(Date.now() - STALE_LOCK_MS)]
+        );
+    }
+
+    // Ids of the items due now
+    async dueItemIds() {
+        const rows = await executeQuery(
+            `SELECT id FROM \`${QUEUE_TABLE}\` WHERE status = 'pending' AND run_at <= ? ORDER BY run_at, id LIMIT ${QUEUE_BATCH}`,
+            [new Date()]
+        );
+        return rows.map((row) => row.id);
+    }
+
+    // Claims a due item for this server; resolves to the item, or null when another server took it
+    async claim(itemId) {
+        const result = await executeQuery(
+            `UPDATE \`${QUEUE_TABLE}\` SET status = 'running', locked_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 'pending'`,
+            [new Date(), itemId]
+        );
+        if (!result.affectedRows) return null;
+        const rows = await executeQuery(`SELECT * FROM \`${QUEUE_TABLE}\` WHERE id = ?`, [itemId]);
+        return rows[0] || null;
+    }
+
+    /*
+     * Runs the steps after the timer of a claimed item. The item leaves the queue when done, or when
+     * its workflow, timer or record no longer exists; failures are tried again a minute later, up to
+     * MAX_ATTEMPTS times.
+     */
+    async processItem(item) {
+        const done = () => executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE id = ?`, [item.id]);
+        try {
+            const workflow = await this.get(item.workflow_id);
+            const timer = workflow?.definition?.nodes?.find((node) => node.id === item.node_id && node.type === 'timer');
+            if (!workflow || !workflow.enabled || !timer) return await done();
+
+            // eslint-disable-next-line global-require
+            const moduleService = require('./moduleService');
+            const record = await moduleService.getRecordRow(item.module_name, item.record_id);
+            if (!record) return await done();
+
+            const startIds = parseJson(item.start_ids, []);
+            if (timer.config?.recheck && !engine.startStillHolds(workflow.definition, startIds, record)) return await done();
+
+            const context = {
+                event: 'timer',
+                tableName: item.module_name,
+                recordId: item.record_id,
+                before: null,
+                after: record,
+                user: parseJson(item.user_data, null)
+            };
+            const messages = [];
+            const steps = engine.plan(workflow.definition, context, { fromNodeId: timer.id });
+            await this.executeSteps(workflow, steps, context, messages, startIds);
+            await this.notify(workflow, context, messages);
+            return await done();
+        } catch (err) {
+            console.error(`Workflow queue item #${item.id} (workflow #${item.workflow_id}, ${item.module_name} #${item.record_id}) failed:`, err);
+            const failed = item.attempts >= MAX_ATTEMPTS;
+            await executeQuery(
+                `UPDATE \`${QUEUE_TABLE}\` SET status = ?, locked_at = NULL, last_error = ?, run_at = ? WHERE id = ?`,
+                [failed ? 'failed' : 'pending', String(err.message || err).slice(0, 2000), new Date(Date.now() + RETRY_DELAY_MS), item.id]
+            );
+            return undefined;
+        }
+    }
+
+    // Messages of delayed steps become in-app notifications of the user who saved the record
+    async notify(workflow, context, messages) {
+        if (!messages.length) return;
+        let notificationService = null;
+        try {
+            // eslint-disable-next-line global-require
+            notificationService = require('./notificationService');
+        } catch (err) {
+            notificationService = null;
+        }
+        const userId = Number(context.user?.id);
+        if (!notificationService?.create || !userId) {
+            console.warn(`Workflow "${workflow.name}": ${messages.length} delayed message(s) for ${context.tableName} #${context.recordId} could not be delivered (no user to notify).`);
+            return;
+        }
+        const path = `${SYSTEM_MODULE_PATHS[context.tableName] || `/modules/${context.tableName}`}/${context.recordId}`;
+        for (const message of messages) {
+            await notificationService.create(userId, {
+                type: 'workflow',
+                title: message.title || workflow.name,
+                message: message.message,
+                links: [{ label: 'Open record', path }]
+            });
+        }
     }
 }
 

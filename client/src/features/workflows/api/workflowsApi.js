@@ -30,3 +30,13 @@ export const saveWorkflow = async (id, payload) => {
 };
 
 export const deleteWorkflow = (id) => api.delete(`workflows/${id}`);
+
+// Steps of the workflow waiting on timers: [{ id, recordId, nodeId, runAt, status, attempts, lastError, queuedAt }]
+export const fetchWorkflowQueue = async (id) => {
+    const res = await api.get(`workflows/${id}/queue`);
+    return res.data?.items || [];
+};
+
+export const cancelQueueItem = (itemId) => api.delete(`workflows/queue/${itemId}`);
+
+export const runQueueItemNow = (itemId) => api.post(`workflows/queue/${itemId}/run-now`);

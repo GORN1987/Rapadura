@@ -103,6 +103,50 @@ describe('workflowEngine', () => {
         });
     });
 
+    describe('timers', () => {
+        const definition = {
+            nodes: [
+                start({ event: 'save', conditions: [{ field: 'status', operator: 'changed_to', value: 'new' }, { field: 'owner', operator: 'is_empty' }] }),
+                step('hello', 'show_message'),
+                step('wait', 'timer', { amount: 3, unit: 'days', recheck: true }),
+                step('remind', 'send_email'),
+                step('end', 'stop')
+            ],
+            edges: [
+                { from: 'start', to: 'hello' },
+                { from: 'hello', to: 'wait' },
+                { from: 'wait', to: 'remind' },
+                { from: 'remind', to: 'end' }
+            ]
+        };
+
+        it('stops a run at a timer, and resumes after it', () => {
+            const context = { event: 'create', before: null, after: { status: 'new', owner: null } };
+            expect(engine.plan(definition, context).map((node) => node.id)).toEqual(['start', 'hello', 'wait']);
+            expect(engine.plan(definition, context, { fromNodeId: 'wait' }).map((node) => node.id)).toEqual(['remind', 'end']);
+        });
+
+        it('computes the delay', () => {
+            expect(engine.delayOf(step('t', 'timer', { amount: 3, unit: 'days' }))).toBe(3 * 24 * 3600 * 1000);
+            expect(engine.delayOf(step('t', 'timer', { amount: 90, unit: 'minutes' }))).toBe(90 * 60 * 1000);
+        });
+
+        it('checks the start conditions again against the current record', () => {
+            expect(engine.startStillHolds(definition, ['start'], { status: 'new', owner: null })).toBe(true);
+            expect(engine.startStillHolds(definition, ['start'], { status: 'new', owner: 4 })).toBe(false);
+            expect(engine.startStillHolds(definition, ['start'], { status: 'won', owner: null })).toBe(false);
+        });
+
+        it('sanitizes timer settings and warns about timers with nothing after them', () => {
+            const result = engine.sanitizeDefinition({ nodes: [{ id: 't', type: 'timer', config: { amount: -5, unit: 'weeks', recheck: 1 } }], edges: [] });
+            expect(result.nodes[0].config).toEqual({ amount: 1, unit: 'hours', recheck: true });
+            const capped = engine.sanitizeDefinition({ nodes: [{ id: 't', type: 'timer', config: { amount: 5000, unit: 'days' } }], edges: [] });
+            expect(capped.nodes[0].config.amount).toBe(366);
+            const problems = engine.describeProblems({ nodes: [start({}), step('t', 'timer')], edges: [{ from: 'start', to: 't' }] });
+            expect(problems.join(' ')).toMatch(/waits for nothing/);
+        });
+    });
+
     describe('sanitizeDefinition', () => {
         it('keeps known settings and drops unknown ones', () => {
             const result = engine.sanitizeDefinition({

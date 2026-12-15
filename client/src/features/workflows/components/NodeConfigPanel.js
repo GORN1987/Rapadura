@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import {
-    Alert, Box, Button, Divider, IconButton, InputAdornment, ListSubheader, Menu, MenuItem, TextField, ToggleButton,
+    Alert, Box, Button, Divider, FormControlLabel, IconButton, Switch, InputAdornment, ListSubheader, Menu, MenuItem, TextField, ToggleButton,
     ToggleButtonGroup, Tooltip, Typography
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -324,7 +324,55 @@ function ShowMessageConfig({ config, meta, onChange }) {
     );
 }
 
+const UNIT_LIMITS = { minutes: 366 * 24 * 60, hours: 366 * 24, days: 366 };
+
+function TimerConfig({ config, onChange }) {
+    const unit = config.unit || 'hours';
+    return (
+        <>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+                <TextField
+                    size="small"
+                    type="number"
+                    label="Wait"
+                    value={config.amount ?? 1}
+                    onChange={(e) => onChange({ amount: e.target.value === '' ? '' : Math.max(1, Math.min(UNIT_LIMITS[unit], Math.round(Number(e.target.value) || 1))) })}
+                    slotProps={{ htmlInput: { min: 1, max: UNIT_LIMITS[unit] } }}
+                    sx={{ width: 110 }}
+                />
+                <TextField
+                    select
+                    fullWidth
+                    size="small"
+                    label="Unit"
+                    value={unit}
+                    onChange={(e) => onChange({ unit: e.target.value, amount: Math.min(Number(config.amount) || 1, UNIT_LIMITS[e.target.value]) })}
+                >
+                    <MenuItem value="minutes">Minutes</MenuItem>
+                    <MenuItem value="hours">Hours</MenuItem>
+                    <MenuItem value="days">Days</MenuItem>
+                </TextField>
+            </Box>
+            <FormControlLabel
+                control={<Switch checked={Boolean(config.recheck)} onChange={(e) => onChange({ recheck: e.target.checked })} />}
+                label="Only continue if the record still meets the start conditions"
+            />
+            <Typography variant="caption" color="text.secondary">
+                {config.recheck
+                    ? 'When the time is up, the start conditions are checked against the record as it is then ("changed to X" is read as "equals X"). If they no longer hold, the steps after the timer are skipped.'
+                    : 'When the time is up, the steps after the timer run whatever the record holds then.'}
+            </Typography>
+            <Alert severity="info" sx={{ py: 0 }}>
+                The steps after a timer run in the background from a shared queue that the server checks every few
+                seconds. Their messages are sent as notifications to the user who saved the record. The workflow's
+                waiting items are listed under "Waiting" at the top of the designer.
+            </Alert>
+        </>
+    );
+}
+
 const CONFIG_FORMS = {
+    timer: TimerConfig,
     start: StartConfig,
     change_fields: ChangeFieldsConfig,
     send_email: SendEmailConfig,

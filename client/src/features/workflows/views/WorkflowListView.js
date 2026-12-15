@@ -154,6 +154,7 @@ export default function WorkflowListView() {
                             <TableCell><strong>Workflow</strong></TableCell>
                             <TableCell><strong>Module</strong></TableCell>
                             <TableCell><strong>Steps</strong></TableCell>
+                            <TableCell><strong>Waiting</strong></TableCell>
                             <TableCell><strong>Enabled</strong></TableCell>
                             <TableCell><strong>Last Modified</strong></TableCell>
                             <TableCell align="right"><strong>Actions</strong></TableCell>
@@ -162,7 +163,7 @@ export default function WorkflowListView() {
                     <TableBody>
                         {shown.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
+                                <TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>
                                     {loaded ? 'No workflows yet. Click "Create Workflow" to add one.' : <CircularProgress size={24} />}
                                 </TableCell>
                             </TableRow>
@@ -174,6 +175,7 @@ export default function WorkflowListView() {
                                 </TableCell>
                                 <TableCell>{workflow.moduleDisplayName}</TableCell>
                                 <TableCell>{workflow.stepCount}</TableCell>
+                                <TableCell>{workflow.waitingCount || '—'}</TableCell>
                                 <TableCell onClick={(e) => e.stopPropagation()}>
                                     <Switch size="small" checked={workflow.enabled} onChange={() => handleToggle(workflow)} />
                                 </TableCell>

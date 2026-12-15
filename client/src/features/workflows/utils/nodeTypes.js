@@ -3,6 +3,7 @@ import StopRoundedIcon from '@mui/icons-material/StopRounded';
 import EditNoteIcon from '@mui/icons-material/EditNote';
 import MailOutlineIcon from '@mui/icons-material/MailOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlined';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 
 /*
  * The steps of the Workflow Designer palette. `group` sorts them in the palette; `inputs` / `outputs`
@@ -53,6 +54,17 @@ export const NODE_TYPES = {
         outputs: true,
         defaultConfig: () => ({ severity: 'info', display: 'toast', title: '', message: '' })
     },
+    timer: {
+        label: 'Timer',
+        group: 'Flow',
+        description: 'Waits for a set time before running the steps after it.',
+        color: '#0891b2',
+        icon: ScheduleIcon,
+        shape: 'event',
+        inputs: true,
+        outputs: true,
+        defaultConfig: () => ({ amount: 1, unit: 'hours', recheck: false })
+    },
     stop: {
         label: 'Stop Event',
         group: 'Events',
@@ -68,8 +80,17 @@ export const NODE_TYPES = {
 
 export const PALETTE_GROUPS = [
     { title: 'Events', types: ['start', 'stop'] },
-    { title: 'Actions', types: ['change_fields', 'send_email', 'show_message'] }
+    { title: 'Actions', types: ['change_fields', 'send_email', 'show_message'] },
+    { title: 'Flow', types: ['timer'] }
 ];
+
+const UNIT_LABELS = { minutes: ['minute', 'minutes'], hours: ['hour', 'hours'], days: ['day', 'days'] };
+
+// "3 days"
+export const describeDelay = ({ amount = 1, unit = 'hours' } = {}) => {
+    const [one, many] = UNIT_LABELS[unit] || UNIT_LABELS.hours;
+    return `${amount} ${Number(amount) === 1 ? one : many}`;
+};
 
 // Size of a step on the stage, in stage pixels
 export const NODE_SIZE = {
@@ -110,6 +131,8 @@ export const summarizeNode = (node, fieldLabel = (name) => name) => {
             return config.to ? `To ${config.to}` : 'No recipient';
         case 'show_message':
             return config.message ? config.message : 'No message';
+        case 'timer':
+            return `Wait ${describeDelay(config)}${config.recheck ? ', if still matching' : ''}`;
         case 'stop':
             return 'End';
         default:

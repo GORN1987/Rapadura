@@ -9,10 +9,12 @@ import SaveIcon from '@mui/icons-material/Save';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
+import HourglassTopIcon from '@mui/icons-material/HourglassTop';
 import WorkflowCanvas, { DRAG_TYPE, STAGE_HEIGHT, STAGE_WIDTH } from '../components/WorkflowCanvas';
 import NodeConfigPanel from '../components/NodeConfigPanel';
+import WorkflowQueueDialog from '../components/WorkflowQueueDialog';
 import { NODE_TYPES, PALETTE_GROUPS, humanize, newId, sizeOf } from '../utils/nodeTypes';
-import { fetchWorkflow, fetchWorkflowMeta, saveWorkflow } from '../api/workflowsApi';
+import { fetchWorkflow, fetchWorkflowMeta, fetchWorkflowQueue, saveWorkflow } from '../api/workflowsApi';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
 
 const ZOOM_STEPS = [0.5, 0.67, 0.8, 1, 1.25, 1.5];
@@ -106,6 +108,8 @@ export default function WorkflowDesignerView() {
     const [dirty, setDirty] = useState(false);
     const [saving, setSaving] = useState(false);
     const [problems, setProblems] = useState([]);
+    const [queueOpen, setQueueOpen] = useState(false);
+    const [waitingCount, setWaitingCount] = useState(0);
 
     useEffect(() => {
         let active = true;
@@ -120,6 +124,9 @@ export default function WorkflowDesignerView() {
                 setNodes(loaded.definition?.nodes || []);
                 setEdges(loaded.definition?.edges || []);
                 setProblems(loaded.problems || []);
+                fetchWorkflowQueue(loaded.id)
+                    .then((items) => { if (active) setWaitingCount(items.filter((item) => item.status !== 'failed').length); })
+                    .catch(() => {});
             } catch (err) {
                 if (active) setLoadError(err.response?.data?.message || err.message || 'Failed to load the workflow.');
             }
@@ -305,6 +312,11 @@ export default function WorkflowDesignerView() {
                     sx={{ flex: 1, minWidth: 200 }}
                 />
                 <Chip label={`Module: ${meta.module.displayName}`} variant="outlined" />
+                <Tooltip title="Records paused at a timer of this workflow">
+                    <Button variant="outlined" startIcon={<HourglassTopIcon />} onClick={() => setQueueOpen(true)} sx={{ textTransform: 'none' }}>
+                        Waiting{waitingCount ? ` (${waitingCount})` : ''}
+                    </Button>
+                </Tooltip>
                 <FormControlLabel
                     control={<Switch checked={Boolean(workflow.enabled)} onChange={(e) => updateWorkflow({ enabled: e.target.checked })} />}
                     label="Enabled"
@@ -368,6 +380,14 @@ export default function WorkflowDesignerView() {
                     />
                 </Box>
             </Paper>
+
+            <WorkflowQueueDialog
+                open={queueOpen}
+                workflow={workflow}
+                nodes={nodes}
+                onClose={() => setQueueOpen(false)}
+                onChanged={setWaitingCount}
+            />
         </Box>
     );
 }

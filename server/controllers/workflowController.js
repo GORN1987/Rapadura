@@ -60,6 +60,34 @@ class WorkflowController {
         }
     }
 
+    // GET /api/workflows/:id/queue — the workflow's steps waiting on timers
+    async listQueue(req, res) {
+        try {
+            const items = await workflowService.listQueue(req.params.id);
+            return res.json({ success: true, items });
+        } catch (error) {
+            return sendError(res, error, 'Failed to load the workflow queue');
+        }
+    }
+
+    async cancelQueueItem(req, res) {
+        try {
+            await workflowService.cancelQueueItem(req.params.itemId);
+            return res.json({ success: true });
+        } catch (error) {
+            return sendError(res, error, 'Failed to cancel the queued item');
+        }
+    }
+
+    async runQueueItemNow(req, res) {
+        try {
+            await workflowService.runQueueItemNow(req.params.itemId);
+            return res.json({ success: true });
+        } catch (error) {
+            return sendError(res, error, 'Failed to run the queued item');
+        }
+    }
+
     async remove(req, res) {
         try {
             await workflowService.remove(req.params.id);

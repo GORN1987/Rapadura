@@ -16,6 +16,10 @@
  *  - send_email:    { to, cc, subject, body, accountId }    every text may hold {{placeholders}}
  *  - show_message:  { severity: 'info' | 'success' | 'warning' | 'error', display: 'toast' | 'dialog',
  *                     title, message }                      shown to the user who saved the record
+ *  - timer:         { amount, unit: 'minutes' | 'hours' | 'days', recheck }
+ *                   Pauses the branch: the steps after it run once the time has passed (see
+ *                   workflowScheduler.js). With `recheck`, they only run if the record still meets the
+ *                   start conditions then.
  *  - stop:          ends the branch
  *
  * Placeholders: {{<field>}} (the record's value), {{<relationship field>.<field>}} (a value of the
@@ -23,7 +27,12 @@
  * {{current_user_email}}, {{record_link}}.
  */
 
-const NODE_TYPES = ['start', 'change_fields', 'send_email', 'show_message', 'stop'];
+const NODE_TYPES = ['start', 'change_fields', 'send_email', 'show_message', 'timer', 'stop'];
+const TIMER_UNITS = { minutes: 60 * 1000, hours: 3600 * 1000, days: 24 * 3600 * 1000 };
+// A timer waits at most a year
+const MAX_DELAY_MS = 366 * 24 * 3600 * 1000;
+// Operators about what a save changed: they can't be checked again later, when nothing is being saved
+const CHANGE_OPERATORS = ['changed', 'changed_to', 'changed_from'];
 const EVENTS = ['create', 'update', 'save'];
 const SEVERITIES = ['info', 'success', 'warning', 'error'];
 const DISPLAYS = ['toast', 'dialog'];
@@ -216,6 +225,11 @@ const sanitizeConfig = (type, config = {}) => {
                 body: text(config.body),
                 accountId: config.accountId ? String(config.accountId) : ''
             };
+        case 'timer': {
+            const unit = TIMER_UNITS[config.unit] ? config.unit : 'hours';
+            const amount = Math.min(Math.max(1, Math.round(Number(config.amount) || 1)), Math.floor(MAX_DELAY_MS / TIMER_UNITS[unit]));
+            return { amount, unit, recheck: Boolean(config.recheck) };
+        }
         case 'show_message':
             return {
                 severity: SEVERITIES.includes(config.severity) ? config.severity : 'info',
@@ -289,28 +303,65 @@ const describeProblems = (definition) => {
     definition.nodes
         .filter((node) => node.type !== 'start' && !linked.has(node.id))
         .forEach((node) => problems.push(`"${node.label || node.type}" is not linked to anything and never runs.`));
+    const sources = new Set(definition.edges.map((edge) => edge.from));
+    definition.nodes
+        .filter((node) => node.type === 'timer' && linked.has(node.id) && !sources.has(node.id))
+        .forEach((node) => problems.push(`The timer "${node.label || 'Timer'}" has no step after it: it waits for nothing.`));
     return problems;
 };
 
+// How long a timer step waits, in milliseconds
+const delayOf = (node) => {
+    const { amount = 1, unit = 'hours' } = node.config || {};
+    return Math.min(Math.max(1, Number(amount) || 1) * (TIMER_UNITS[unit] || TIMER_UNITS.hours), MAX_DELAY_MS);
+};
+
+// The start events that fire for this save
+const matchingStarts = (definition, context) => definition.nodes.filter((node) => node.type === 'start' && startMatches(node, context));
+
 /*
- * The steps a run goes through, in order: breadth first from the start nodes that match, following
- * the arrows. A step reached by several paths runs once; stop events end their branch.
+ * Whether the record still meets the conditions of one of the start events, when a timer ends.
+ * Nothing is being saved then, so conditions about changes are read as "the field holds the value":
+ * "changed to X" as "equals X", "changed" and "changed from" as met.
  */
-const plan = (definition, context) => {
+const startStillHolds = (definition, startIds, record) => {
+    const starts = definition.nodes.filter((node) => node.type === 'start' && startIds.includes(node.id));
+    const context = { event: 'update', before: record, after: record };
+    return starts.some((node) => {
+        const { match = 'all', conditions = [] } = node.config || {};
+        const results = conditions.map((condition) => {
+            if (condition.operator === 'changed_to') return evaluateCondition({ ...condition, operator: 'equals' }, context);
+            if (CHANGE_OPERATORS.includes(condition.operator)) return true;
+            return evaluateCondition(condition, context);
+        });
+        if (!results.length) return true;
+        return match === 'any' ? results.some(Boolean) : results.every(Boolean);
+    });
+};
+
+/*
+ * The steps a run goes through, in order: breadth first following the arrows, from the start events
+ * that match the save, or from the steps after `fromNodeId` (a timer that ended). A step reached by
+ * several paths runs once; stop events end their branch, and timers too: what follows a timer runs
+ * in a later run, when the timer ends.
+ */
+const plan = (definition, context, { fromNodeId = null } = {}) => {
     const outgoing = new Map();
     definition.edges.forEach((edge) => {
         if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
         outgoing.get(edge.from).push(edge.to);
     });
     const byId = new Map(definition.nodes.map((node) => [node.id, node]));
-    const queue = definition.nodes.filter((node) => node.type === 'start' && startMatches(node, context)).map((node) => node.id);
+    const queue = fromNodeId
+        ? (outgoing.get(fromNodeId) || []).filter((id) => byId.has(id))
+        : matchingStarts(definition, context).map((node) => node.id);
     const visited = new Set(queue);
     const steps = [];
 
     while (queue.length && steps.length < MAX_STEPS) {
         const node = byId.get(queue.shift());
         steps.push(node);
-        if (node.type === 'stop') continue;
+        if (node.type === 'stop' || node.type === 'timer') continue;
         for (const next of outgoing.get(node.id) || []) {
             if (!visited.has(next)) {
                 visited.add(next);
@@ -335,5 +386,9 @@ module.exports = {
     sanitizeDefinition,
     describeProblems,
     plan,
+    matchingStarts,
+    startStillHolds,
+    delayOf,
+    TIMER_UNITS,
     toText
 };
