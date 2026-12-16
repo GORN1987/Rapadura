@@ -20,6 +20,10 @@
  *                   Pauses the branch: the steps after it run once the time has passed (see
  *                   workflowScheduler.js). With `recheck`, they only run if the record still meets the
  *                   start conditions then.
+ *  - ai_prompt:     { prompt, outputs: [{ field, instructions, default }], model }
+ *                   Sends the prompt (with placeholders) to the AI provider as a job of the shared
+ *                   queue and writes the answer into the output fields (see workflowAi.js); the steps
+ *                   after it run once the job is done.
  *  - stop:          ends the branch
  *
  * Placeholders: {{<field>}} (the record's value), {{<relationship field>.<field>}} (a value of the
@@ -27,7 +31,9 @@
  * {{current_user_email}}, {{record_link}}.
  */
 
-const NODE_TYPES = ['start', 'change_fields', 'send_email', 'show_message', 'timer', 'stop'];
+const NODE_TYPES = ['start', 'change_fields', 'send_email', 'show_message', 'ai_prompt', 'timer', 'stop'];
+// Steps that pause their branch: what follows them runs later, from the shared queue
+const QUEUED_TYPES = ['timer', 'ai_prompt'];
 const TIMER_UNITS = { minutes: 60 * 1000, hours: 3600 * 1000, days: 24 * 3600 * 1000 };
 // A timer waits at most a year
 const MAX_DELAY_MS = 366 * 24 * 3600 * 1000;
@@ -225,6 +231,15 @@ const sanitizeConfig = (type, config = {}) => {
                 body: text(config.body),
                 accountId: config.accountId ? String(config.accountId) : ''
             };
+        case 'ai_prompt':
+            return {
+                prompt: text(config.prompt),
+                model: text(config.model, 255).trim(),
+                outputs: (Array.isArray(config.outputs) ? config.outputs : [])
+                    .filter((output) => IDENTIFIER.test(output?.field || ''))
+                    .slice(0, 30)
+                    .map((output) => ({ field: output.field, instructions: text(output.instructions, 2000), default: text(output.default, 5000) }))
+            };
         case 'timer': {
             const unit = TIMER_UNITS[config.unit] ? config.unit : 'hours';
             const amount = Math.min(Math.max(1, Math.round(Number(config.amount) || 1)), Math.floor(MAX_DELAY_MS / TIMER_UNITS[unit]));
@@ -262,7 +277,8 @@ const sanitizeDefinition = (definition, fieldNames = null) => {
             const known = (field) => fieldNames.includes(String(field).toLowerCase());
             const unknown = [
                 ...(config.conditions || []).map((condition) => condition.field),
-                ...(config.assignments || []).map((assignment) => assignment.field)
+                ...(config.assignments || []).map((assignment) => assignment.field),
+                ...(config.outputs || []).map((output) => output.field)
             ].find((field) => !known(field));
             if (unknown) fail(`The field "${unknown}" is not a field of this module.`);
         }
@@ -307,6 +323,11 @@ const describeProblems = (definition) => {
     definition.nodes
         .filter((node) => node.type === 'timer' && linked.has(node.id) && !sources.has(node.id))
         .forEach((node) => problems.push(`The timer "${node.label || 'Timer'}" has no step after it: it waits for nothing.`));
+    definition.nodes.filter((node) => node.type === 'ai_prompt').forEach((node) => {
+        const name = node.label || 'AI Operation';
+        if (!String(node.config?.prompt || '').trim()) problems.push(`"${name}" has no prompt.`);
+        if (!(node.config?.outputs || []).length) problems.push(`"${name}" has no field to fill with the answer.`);
+    });
     return problems;
 };
 
@@ -342,8 +363,8 @@ const startStillHolds = (definition, startIds, record) => {
 /*
  * The steps a run goes through, in order: breadth first following the arrows, from the start events
  * that match the save, or from the steps after `fromNodeId` (a timer that ended). A step reached by
- * several paths runs once; stop events end their branch, and timers too: what follows a timer runs
- * in a later run, when the timer ends.
+ * several paths runs once; stop events end their branch, and so do timers and AI operations: what
+ * follows them runs in a later run, from the queue (when the timer ends or the AI job is done).
  */
 const plan = (definition, context, { fromNodeId = null } = {}) => {
     const outgoing = new Map();
@@ -361,7 +382,7 @@ const plan = (definition, context, { fromNodeId = null } = {}) => {
     while (queue.length && steps.length < MAX_STEPS) {
         const node = byId.get(queue.shift());
         steps.push(node);
-        if (node.type === 'stop' || node.type === 'timer') continue;
+        if (node.type === 'stop' || QUEUED_TYPES.includes(node.type)) continue;
         for (const next of outgoing.get(node.id) || []) {
             if (!visited.has(next)) {
                 visited.add(next);
@@ -386,6 +407,7 @@ module.exports = {
     sanitizeDefinition,
     describeProblems,
     plan,
+    QUEUED_TYPES,
     matchingStarts,
     startStillHolds,
     delayOf,

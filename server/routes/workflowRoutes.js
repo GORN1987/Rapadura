@@ -8,6 +8,8 @@ const router = express.Router();
 router.get('/', workflowController.list);
 router.post('/', workflowController.create);
 router.get('/meta/:tableName', workflowController.meta);
+// Runs an AI step's settings on a record without writing anything (designer "Test")
+router.post('/ai-test', workflowController.testAiStep);
 // Queue of the steps waiting on timers
 router.delete('/queue/:itemId', workflowController.cancelQueueItem);
 router.post('/queue/:itemId/run-now', workflowController.runQueueItemNow);

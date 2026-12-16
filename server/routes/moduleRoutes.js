@@ -45,6 +45,8 @@ router.post(recordsPaths, canCreate, moduleController.createModuleRecord);
 router.put(recordPaths, canUpdate, moduleController.updateModuleRecord);
 router.delete(recordPaths, canDelete, moduleController.deleteModuleRecord);
 router.get(['/:tableName/records/:id/audit', '/:tableName/record/:id/audit'], canRead, moduleController.getRecordAudit);
+// Workflow processes of the record (in progress and finished)
+router.get(['/:tableName/records/:id/workflow-runs', '/:tableName/record/:id/workflow-runs'], canRead, moduleController.getRecordWorkflowRuns);
 
 // --- Files of FILE fields: the request body is the file itself (stored in server/upload) ---
 router.post(

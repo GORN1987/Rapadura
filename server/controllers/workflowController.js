@@ -72,7 +72,7 @@ class WorkflowController {
 
     async cancelQueueItem(req, res) {
         try {
-            await workflowService.cancelQueueItem(req.params.itemId);
+            await workflowService.cancelQueueItem(req.params.itemId, req.user);
             return res.json({ success: true });
         } catch (error) {
             return sendError(res, error, 'Failed to cancel the queued item');
@@ -85,6 +85,17 @@ class WorkflowController {
             return res.json({ success: true });
         } catch (error) {
             return sendError(res, error, 'Failed to run the queued item');
+        }
+    }
+
+    // body: { module_name, recordId, config: <AI step settings> } → { prompt, answer, values, outcomes }
+    async testAiStep(req, res) {
+        try {
+            const { module_name: moduleName, recordId, config } = req.body || {};
+            const result = await workflowService.testAiStep(moduleName, recordId, config || {}, req.user);
+            return res.json({ success: true, ...result });
+        } catch (error) {
+            return sendError(res, error, 'Failed to test the AI step');
         }
     }
 

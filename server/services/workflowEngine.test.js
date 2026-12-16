@@ -147,6 +147,29 @@ describe('workflowEngine', () => {
         });
     });
 
+    describe('AI operations', () => {
+        it('pause their branch like timers and keep their settings', () => {
+            const definition = engine.sanitizeDefinition({
+                nodes: [
+                    { id: 's', type: 'start', config: {} },
+                    { id: 'ai', type: 'ai_prompt', config: { prompt: 'Summarize {{description}}', model: ' llama3 ', outputs: [{ field: 'summary', instructions: 'Short', default: 'n/a', junk: 1 }] } },
+                    { id: 'm', type: 'show_message', config: { message: 'Done' } }
+                ],
+                edges: [{ from: 's', to: 'ai' }, { from: 'ai', to: 'm' }]
+            }, ['summary', 'description']);
+            expect(definition.nodes[1].config).toEqual({ prompt: 'Summarize {{description}}', model: 'llama3', outputs: [{ field: 'summary', instructions: 'Short', default: 'n/a' }] });
+            const context = { event: 'create', before: null, after: {} };
+            expect(engine.plan(definition, context).map((node) => node.id)).toEqual(['s', 'ai']);
+            expect(engine.plan(definition, context, { fromNodeId: 'ai' }).map((node) => node.id)).toEqual(['m']);
+        });
+
+        it('reject output fields the module does not have, and warn when incomplete', () => {
+            expect(() => engine.sanitizeDefinition({ nodes: [{ id: 'ai', type: 'ai_prompt', config: { outputs: [{ field: 'nope' }] } }], edges: [] }, ['summary'])).toThrow('"nope"');
+            const problems = engine.describeProblems({ nodes: [start({}), step('ai', 'ai_prompt', { prompt: '', outputs: [] })], edges: [{ from: 'start', to: 'ai' }] });
+            expect(problems.join(' ')).toMatch(/no prompt.*no field/);
+        });
+    });
+
     describe('sanitizeDefinition', () => {
         it('keeps known settings and drops unknown ones', () => {
             const result = engine.sanitizeDefinition({

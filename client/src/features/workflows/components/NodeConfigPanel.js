@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
-    Alert, Box, Button, Divider, FormControlLabel, IconButton, Switch, InputAdornment, ListSubheader, Menu, MenuItem, TextField, ToggleButton,
+    Alert, Box, Button, Chip, CircularProgress, Divider, FormControlLabel, IconButton, Switch, InputAdornment, ListSubheader, Menu, MenuItem, TextField, ToggleButton,
     ToggleButtonGroup, Tooltip, Typography
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
+import ScienceIcon from '@mui/icons-material/Science';
 import { NODE_TYPES, humanize } from '../utils/nodeTypes';
+import { testAiStep } from '../api/workflowsApi';
 
 /*
  * Settings of the step (or arrow) selected on the Workflow Designer stage.
@@ -324,6 +326,156 @@ function ShowMessageConfig({ config, meta, onChange }) {
     );
 }
 
+const SOURCE_CHIPS = {
+    ai: { label: 'AI', color: 'success' },
+    default: { label: 'Default', color: 'warning' },
+    unchanged: { label: 'Unchanged', color: 'default' }
+};
+
+// Runs the AI step's settings on a record and shows what would be written (nothing is saved)
+function AiTestBox({ config, meta }) {
+    const [recordId, setRecordId] = useState('');
+    const [running, setRunning] = useState(false);
+    const [result, setResult] = useState(null);
+    const [error, setError] = useState('');
+    const [showPrompt, setShowPrompt] = useState(false);
+
+    const run = async () => {
+        setRunning(true);
+        setError('');
+        setResult(null);
+        try {
+            setResult(await testAiStep(meta.module.tableName, recordId, config));
+        } catch (err) {
+            setError(err.response?.data?.message || err.message || 'The test failed.');
+        } finally {
+            setRunning(false);
+        }
+    };
+
+    const display = (value) => (value === undefined ? '—' : String(value));
+
+    return (
+        <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Typography variant="subtitle2">Test on a record</Typography>
+            <Box sx={{ display: 'flex', gap: 1 }}>
+                <TextField size="small" label="Record ID" value={recordId} onChange={(e) => setRecordId(e.target.value.replace(/\D/g, ''))} sx={{ width: 120 }} />
+                <Button
+                    variant="outlined"
+                    startIcon={running ? <CircularProgress size={16} /> : <ScienceIcon />}
+                    disabled={running || !recordId}
+                    onClick={run}
+                    sx={{ textTransform: 'none', flex: 1 }}
+                >
+                    {running ? 'Asking the AI…' : 'Test'}
+                </Button>
+            </Box>
+            <Typography variant="caption" color="text.secondary">Nothing is saved. A first request can take a while if the model has to load.</Typography>
+            {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
+            {result && (
+                <>
+                    {(result.outcomes || []).map((outcome) => (
+                        <Box key={outcome.field} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+                            <Chip size="small" {...SOURCE_CHIPS[outcome.source]} sx={{ flexShrink: 0 }} />
+                            <Box sx={{ minWidth: 0 }}>
+                                <Typography variant="body2" fontWeight={600}>{humanize(outcome.field)}</Typography>
+                                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{display(result.values?.[outcome.field])}</Typography>
+                                {outcome.reason && <Typography variant="caption" color="text.secondary">AI answer not used: {outcome.reason}</Typography>}
+                            </Box>
+                        </Box>
+                    ))}
+                    <Button size="small" onClick={() => setShowPrompt((prev) => !prev)} sx={{ alignSelf: 'flex-start', textTransform: 'none' }}>
+                        {showPrompt ? 'Hide' : 'Show'} the prompt sent
+                    </Button>
+                    {showPrompt && (
+                        <Box component="pre" sx={{ m: 0, p: 1, bgcolor: 'action.hover', borderRadius: 1, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 240, overflow: 'auto' }}>
+                            {result.prompt}
+                        </Box>
+                    )}
+                </>
+            )}
+        </Box>
+    );
+}
+
+function AiPromptConfig({ config, meta, onChange }) {
+    const outputs = config.outputs || [];
+    const ai = meta.ai || { configured: false, model: '', models: [] };
+    const fillable = meta.fields.filter((field) => (meta.aiOutputTypes || []).includes(field.type) && field.settable);
+    const setOutput = (index, patch) => onChange({ outputs: outputs.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
+    const models = ai.models.includes(config.model) || !config.model ? ai.models : [config.model, ...ai.models];
+
+    return (
+        <>
+            {!ai.configured && (
+                <Alert severity="warning" sx={{ py: 0 }}>
+                    The AI provider is not set up yet: choose the Ollama server and model in Admin › AI Search Settings.
+                </Alert>
+            )}
+            <TextField select fullWidth size="small" label="Model" value={config.model || ''} onChange={(e) => onChange({ model: e.target.value })}>
+                <MenuItem value="">Default model{ai.model ? ` (${ai.model})` : ''}</MenuItem>
+                {models.map((model) => <MenuItem key={model} value={model}>{model}</MenuItem>)}
+            </TextField>
+            <PlaceholderTextField
+                fields={meta.fields}
+                label="Prompt"
+                required
+                multiline
+                minRows={6}
+                value={config.prompt}
+                onChange={(prompt) => onChange({ prompt })}
+                helperText="What the AI should do, with the record's content as placeholders, e.g. Classify this lead: {{description}}. Related records: {{assigned_user.display_name}}."
+            />
+
+            <Box>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Write the answer to</Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                    The AI is told each field's type (number, date, list items…) and its answer is converted to it. When it
+                    can't give a valid value, the default is used; without a default the field is left as it is.
+                </Typography>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                    {outputs.map((output, index) => {
+                        const field = fillable.find((item) => item.name === output.field);
+                        return (
+                            // eslint-disable-next-line react/no-array-index-key
+                            <RowCard key={index} removeTitle="Remove field" onRemove={() => onChange({ outputs: outputs.filter((_, i) => i !== index) })}>
+                                <FieldSelect fields={fillable} value={output.field} onChange={(value) => setOutput(index, { field: value, default: '' })} />
+                                <TextField
+                                    fullWidth
+                                    size="small"
+                                    label="What to put here (optional)"
+                                    placeholder="e.g. A one-sentence summary"
+                                    value={output.instructions || ''}
+                                    onChange={(e) => setOutput(index, { instructions: e.target.value })}
+                                />
+                                <FieldValueInput
+                                    field={field}
+                                    fields={meta.fields}
+                                    label="Default if the AI can't answer"
+                                    allowEmpty
+                                    value={output.default}
+                                    onChange={(value) => setOutput(index, { default: value })}
+                                />
+                            </RowCard>
+                        );
+                    })}
+                </Box>
+                <Button size="small" startIcon={<AddIcon />} sx={{ mt: 1, textTransform: 'none' }} onClick={() => onChange({ outputs: [...outputs, { field: '', instructions: '', default: '' }] })}>
+                    Add field
+                </Button>
+            </Box>
+
+            <AiTestBox config={config} meta={meta} />
+
+            <Alert severity="info" sx={{ py: 0 }}>
+                The AI request runs as a job of the shared queue, so saving the record doesn't wait for it. The steps
+                after this one run once the answer is written. If the AI can't be reached, the job is tried 3 times,
+                then the defaults are written.
+            </Alert>
+        </>
+    );
+}
+
 const UNIT_LIMITS = { minutes: 366 * 24 * 60, hours: 366 * 24, days: 366 };
 
 function TimerConfig({ config, onChange }) {
@@ -372,6 +524,7 @@ function TimerConfig({ config, onChange }) {
 }
 
 const CONFIG_FORMS = {
+    ai_prompt: AiPromptConfig,
     timer: TimerConfig,
     start: StartConfig,
     change_fields: ChangeFieldsConfig,

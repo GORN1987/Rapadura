@@ -37,6 +37,12 @@ export const fetchWorkflowQueue = async (id) => {
     return res.data?.items || [];
 };
 
+// Runs an AI step's settings on a record without saving: { prompt, answer, values, outcomes }
+export const testAiStep = async (moduleName, recordId, config) => {
+    const res = await api.post('workflows/ai-test', { module_name: moduleName, recordId, config });
+    return res.data;
+};
+
 export const cancelQueueItem = (itemId) => api.delete(`workflows/queue/${itemId}`);
 
 export const runQueueItemNow = (itemId) => api.post(`workflows/queue/${itemId}/run-now`);

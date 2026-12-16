@@ -4,6 +4,7 @@ import EditNoteIcon from '@mui/icons-material/EditNote';
 import MailOutlineIcon from '@mui/icons-material/MailOutlined';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlined';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 
 /*
  * The steps of the Workflow Designer palette. `group` sorts them in the palette; `inputs` / `outputs`
@@ -54,6 +55,17 @@ export const NODE_TYPES = {
         outputs: true,
         defaultConfig: () => ({ severity: 'info', display: 'toast', title: '', message: '' })
     },
+    ai_prompt: {
+        label: 'AI Operation',
+        group: 'Actions',
+        description: 'Sends a prompt built from the record to the AI and writes the answer into fields.',
+        color: '#db2777',
+        icon: AutoAwesomeIcon,
+        shape: 'task',
+        inputs: true,
+        outputs: true,
+        defaultConfig: () => ({ prompt: '', model: '', outputs: [{ field: '', instructions: '', default: '' }] })
+    },
     timer: {
         label: 'Timer',
         group: 'Flow',
@@ -80,7 +92,7 @@ export const NODE_TYPES = {
 
 export const PALETTE_GROUPS = [
     { title: 'Events', types: ['start', 'stop'] },
-    { title: 'Actions', types: ['change_fields', 'send_email', 'show_message'] },
+    { title: 'Actions', types: ['change_fields', 'send_email', 'show_message', 'ai_prompt'] },
     { title: 'Flow', types: ['timer'] }
 ];
 
@@ -131,6 +143,10 @@ export const summarizeNode = (node, fieldLabel = (name) => name) => {
             return config.to ? `To ${config.to}` : 'No recipient';
         case 'show_message':
             return config.message ? config.message : 'No message';
+        case 'ai_prompt': {
+            const fields = (config.outputs || []).filter((output) => output.field).map((output) => fieldLabel(output.field));
+            return fields.length ? `AI fills ${fields.join(', ')}` : 'No fields chosen';
+        }
         case 'timer':
             return `Wait ${describeDelay(config)}${config.recheck ? ', if still matching' : ''}`;
         case 'stop':

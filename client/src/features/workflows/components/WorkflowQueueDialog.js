@@ -55,7 +55,7 @@ export default function WorkflowQueueDialog({ open, workflow, nodes, onClose, on
             if (action === 'cancel') {
                 if (!(await dialogs.confirm({
                     title: 'Cancel this item?',
-                    message: `The steps after the timer won't run for record #${item.recordId}.`,
+                    message: `This step and the ones after it won't run for record #${item.recordId}.`,
                     confirmText: 'Cancel item',
                     cancelText: 'Keep',
                     tone: 'danger'
@@ -75,20 +75,20 @@ export default function WorkflowQueueDialog({ open, workflow, nodes, onClose, on
 
     const stepName = (nodeId) => {
         const node = nodes.find((item) => item.id === nodeId);
-        return node ? (node.label || NODE_TYPES[node.type]?.label || 'Timer') : 'Removed timer';
+        return node ? (node.label || NODE_TYPES[node.type]?.label || 'Step') : 'Removed step';
     };
     const recordPath = (recordId) => `${SYSTEM_MODULE_PATHS[workflow.module_name] || `/modules/${workflow.module_name}`}/${recordId}`;
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Box sx={{ flex: 1 }}>Waiting on timers</Box>
+                <Box sx={{ flex: 1 }}>Waiting in the queue</Box>
                 <Tooltip title="Refresh"><IconButton onClick={load}><RefreshIcon /></IconButton></Tooltip>
             </DialogTitle>
             <DialogContent>
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                    Records whose workflow is paused at a timer. When an item is due, the server picks it up from the shared
-                    queue and runs the steps after the timer. Failed items were tried 3 times.
+                    Records whose workflow is paused at a timer or waiting for an AI job. When an item is due, the server picks
+                    it up from the shared queue, runs it, then runs the steps after it. Failed items were tried 3 times.
                 </Typography>
                 {items === null ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>
@@ -99,7 +99,7 @@ export default function WorkflowQueueDialog({ open, workflow, nodes, onClose, on
                         <TableHead>
                             <TableRow>
                                 <TableCell>Record</TableCell>
-                                <TableCell>Timer</TableCell>
+                                <TableCell>Step</TableCell>
                                 <TableCell>Due</TableCell>
                                 <TableCell>Status</TableCell>
                                 <TableCell align="right">Actions</TableCell>

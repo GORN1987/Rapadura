@@ -6,6 +6,7 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import HistoryIcon from '@mui/icons-material/History';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import DescriptionIcon from '@mui/icons-material/Description';
+import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { formatTableName } from '../../utils/fieldTypes';
 import { getModuleActionIcon } from '../module-actions/moduleActionIcons';
 
@@ -16,6 +17,7 @@ export default function RecordDrawerHeader({
     isFormInEditMode,
     onToggleEditMode,
     onOpenAuditLog,
+    onOpenWorkflowRuns,
     templates = [],
     onOpenTemplate,
     recordActions = [],
@@ -39,6 +41,12 @@ export default function RecordDrawerHeader({
             label: 'View Audit Log',
             icon: <HistoryIcon fontSize="small" />,
             onClick: onOpenAuditLog
+        },
+        isEditingRecord && onOpenWorkflowRuns && {
+            key: 'workflow-runs',
+            label: 'Workflow Processes',
+            icon: <AccountTreeIcon fontSize="small" />,
+            onClick: onOpenWorkflowRuns
         }
     ].filter(Boolean);
 

@@ -4,6 +4,7 @@ const teamService = require('../services/teamService');
 const auditService = require('../services/auditService');
 const listPreferenceService = require('../services/listPreferenceService');
 const uploadService = require('../services/uploadService');
+const workflowService = require('../services/workflowService');
 const { executeQuery } = require('../db');
 
 // Only admins may grant or revoke admin rights, even when they can edit user records
@@ -405,6 +406,20 @@ class ModuleController {
     }
 
     // GET /api/modules/:tableName/record/:id/audit — changes to the record's audited fields, newest first
+    // GET /api/modules/:tableName/record/:id/workflow-runs — the record's workflow processes,
+    // in progress and finished: { inProgress, finished }
+    async getRecordWorkflowRuns(req, res) {
+        const { tableName, id } = req.params;
+        try {
+            if (!(await ensureRecordAccess(req, res))) return undefined;
+            const runs = await workflowService.listRecordRuns(tableName, id);
+            return res.json({ success: true, ...runs });
+        } catch (error) {
+            console.error(`Failed to load the workflow runs of ${tableName} #${id}:`, error);
+            return res.status(500).json({ success: false, message: 'Failed to load the workflow processes.' });
+        }
+    }
+
     async getRecordAudit(req, res) {
         const { tableName, id } = req.params;
         try {

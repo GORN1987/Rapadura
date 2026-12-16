@@ -11,6 +11,7 @@ import RecordLayoutGrid from '../components/record-form/RecordLayoutGrid';
 import FieldCard from '../components/record-form/FieldCard';
 import RelatedRecordsSection from '../components/record-form/RelatedRecordsSection';
 import AuditLogDialog from '../components/record-form/AuditLogDialog';
+import WorkflowProcessesDialog from '../components/record-form/WorkflowProcessesDialog';
 import TemplateViewerDialog from '../components/record-form/TemplateViewerDialog';
 import ModuleActionDialog from '../components/module-actions/ModuleActionDialog';
 import { fetchModuleActions } from '../api/moduleActionsApi';
@@ -125,6 +126,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
     const [isFormInEditMode, setIsFormInEditMode] = useState(hasEditPermission && !record);
     const [inlineEditFields, setInlineEditFields] = useState({});
     const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
+    const [isWorkflowRunsOpen, setIsWorkflowRunsOpen] = useState(false);
     const [templates, setTemplates] = useState([]);
     const [openTemplate, setOpenTemplate] = useState(null);
     const [recordActions, setRecordActions] = useState([]);
@@ -238,6 +240,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
                 isFormInEditMode={isFormInEditMode}
                 onToggleEditMode={handleToggleGlobalEditMode}
                 onOpenAuditLog={() => setIsAuditLogOpen(true)}
+                onOpenWorkflowRuns={() => setIsWorkflowRunsOpen(true)}
                 templates={templates}
                 onOpenTemplate={setOpenTemplate}
                 recordActions={recordActions}
@@ -276,6 +279,16 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
                     tableName={tableName}
                     recordId={recordId}
                     columns={rawColumns}
+                />
+            )}
+
+            {isEditingRecord && (
+                <WorkflowProcessesDialog
+                    open={isWorkflowRunsOpen}
+                    onClose={() => setIsWorkflowRunsOpen(false)}
+                    tableName={tableName}
+                    recordId={recordId}
+                    onRecordChanged={onRecordChanged}
                 />
             )}
 

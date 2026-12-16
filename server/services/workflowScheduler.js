@@ -1,4 +1,5 @@
 const workflowService = require('./workflowService');
+const workflowRunService = require('./workflowRunService');
 
 /*
  * Polls the shared workflow queue (see workflowService) and runs the steps after the timers that are
@@ -9,6 +10,9 @@ const workflowService = require('./workflowService');
  */
 
 const DEFAULT_POLL_SECONDS = 15;
+const PRUNE_INTERVAL_MS = 60 * 60 * 1000;
+
+let lastPrune = 0;
 
 let timer = null;
 let busy = false;
@@ -24,6 +28,11 @@ const tick = async () => {
     busy = true;
     try {
         await workflowService.releaseStaleItems();
+        // Old finished runs leave the history, once an hour
+        if (Date.now() - lastPrune > PRUNE_INTERVAL_MS) {
+            lastPrune = Date.now();
+            await workflowRunService.prune();
+        }
         // Items finished in this pass leave the queue, so new due items show up on the next read
         for (let ids = await workflowService.dueItemIds(); ids.length; ids = await workflowService.dueItemIds()) {
             let claimedAny = false;

@@ -312,7 +312,7 @@ export default function WorkflowDesignerView() {
                     sx={{ flex: 1, minWidth: 200 }}
                 />
                 <Chip label={`Module: ${meta.module.displayName}`} variant="outlined" />
-                <Tooltip title="Records paused at a timer of this workflow">
+                <Tooltip title="Records waiting on a timer or an AI job of this workflow">
                     <Button variant="outlined" startIcon={<HourglassTopIcon />} onClick={() => setQueueOpen(true)} sx={{ textTransform: 'none' }}>
                         Waiting{waitingCount ? ` (${waitingCount})` : ''}
                     </Button>

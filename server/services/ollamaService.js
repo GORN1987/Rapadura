@@ -79,6 +79,7 @@ const getVersion = async (baseUrl) => (await request(baseUrl, '/api/version'))?.
  * One non-streamed chat turn. `format` is a JSON schema the answer must follow; the parsed object is
  * returned. Temperature 0 so the same email and query get the same verdict. `images` (base64 PNG/JPEG,
  * for vision models) go with the prompt; pictures take room in the context, so `numCtx` can raise it.
+ * `numPredict` caps the answer's length (tokens): raise it for answers holding long texts.
  */
 // baseUrl|model → { at, thinks }: whether the model reasons before answering (Ollama "thinking")
 const thinkingCache = new Map();
@@ -97,7 +98,7 @@ const canThink = async (baseUrl, model) => {
 };
 
 const chatJson = async (baseUrl, {
-    model, system, prompt, format, images, signal, timeoutMs = CHAT_TIMEOUT_MS, numCtx = DEFAULT_NUM_CTX
+    model, system, prompt, format, images, signal, timeoutMs = CHAT_TIMEOUT_MS, numCtx = DEFAULT_NUM_CTX, numPredict = MAX_ANSWER_TOKENS
 }) => {
     // A thinking model would otherwise spend the answer budget reasoning and may never write the JSON
     const think = await canThink(baseUrl, model) ? false : undefined;
@@ -111,7 +112,7 @@ const chatJson = async (baseUrl, {
             format,
             ...(think !== undefined && { think }),
             keep_alive: KEEP_ALIVE,
-            options: { temperature: 0, num_ctx: numCtx, num_predict: MAX_ANSWER_TOKENS },
+            options: { temperature: 0, num_ctx: numCtx, num_predict: numPredict },
             messages: [
                 { role: 'system', content: system },
                 { role: 'user', content: prompt, ...(images?.length && { images }) }
