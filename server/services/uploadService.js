@@ -85,6 +85,21 @@ class UploadService {
         return typeof value === 'string' && value.startsWith(prefix) && FIELD_FILE_NAME.test(value.slice(prefix.length));
     }
 
+    // Absolute path on disk of a FILE field value (null when it isn't one)
+    getFieldFileDiskPath(value) {
+        return this.isFieldFilePath(value) ? path.join(UPLOAD_DIR, value.slice(UPLOAD_URL_PATH.length + 1)) : null;
+    }
+
+    // Name the file had when it was uploaded (made safe), from a FILE field value
+    getOriginalName(value) {
+        return FIELD_FILE_NAME.exec(path.basename(String(value || '')))?.[2] || path.basename(String(value || ''));
+    }
+
+    // 'png' | 'jpg' | 'gif' | 'webp' from the file's first bytes, or null
+    detectImageFormat(buffer) {
+        return IMAGE_SIGNATURES.find((signature) => signature.matches(buffer))?.ext || null;
+    }
+
     // Headers of a file served from the upload folder; FILE field files keep their original name
     setServeHeaders(res, filePath) {
         res.setHeader('X-Content-Type-Options', 'nosniff');

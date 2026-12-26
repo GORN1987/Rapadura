@@ -11,11 +11,13 @@ import RecordLayoutGrid from '../components/record-form/RecordLayoutGrid';
 import FieldCard from '../components/record-form/FieldCard';
 import RelatedRecordsSection from '../components/record-form/RelatedRecordsSection';
 import AuditLogDialog from '../components/record-form/AuditLogDialog';
+import WorkflowProcessesDialog from '../components/record-form/WorkflowProcessesDialog';
 import TemplateViewerDialog from '../components/record-form/TemplateViewerDialog';
 import ModuleActionDialog from '../components/module-actions/ModuleActionDialog';
 import { fetchModuleActions } from '../api/moduleActionsApi';
 import { getModuleViewComponent } from '../utils/moduleViews';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { showWorkflowMessages } from '../../../utils/workflowMessages';
 import {
     clearDrawerTransition, peekDrawerTransition, prefersReducedMotion, registerOpenDrawer, setDrawerTransition
 } from '../utils/drawerTransitions';
@@ -124,6 +126,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
     const [isFormInEditMode, setIsFormInEditMode] = useState(hasEditPermission && !record);
     const [inlineEditFields, setInlineEditFields] = useState({});
     const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
+    const [isWorkflowRunsOpen, setIsWorkflowRunsOpen] = useState(false);
     const [templates, setTemplates] = useState([]);
     const [openTemplate, setOpenTemplate] = useState(null);
     const [recordActions, setRecordActions] = useState([]);
@@ -182,8 +185,10 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
         if (!validateAll(fields)) return;
 
         try {
-            await saveModuleRecord(tableName, isEditingRecord ? recordId : null, formData);
+            const response = await saveModuleRecord(tableName, isEditingRecord ? recordId : null, formData);
             onSave();
+            // Messages of the module's workflows (Admin › Workflows)
+            showWorkflowMessages(dialogs, response?.data?.workflowMessages);
         } catch (error) {
             console.error('Error saving record:', error);
             await dialogs.alert({
@@ -235,6 +240,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
                 isFormInEditMode={isFormInEditMode}
                 onToggleEditMode={handleToggleGlobalEditMode}
                 onOpenAuditLog={() => setIsAuditLogOpen(true)}
+                onOpenWorkflowRuns={() => setIsWorkflowRunsOpen(true)}
                 templates={templates}
                 onOpenTemplate={setOpenTemplate}
                 recordActions={recordActions}
@@ -273,6 +279,16 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
                     tableName={tableName}
                     recordId={recordId}
                     columns={rawColumns}
+                />
+            )}
+
+            {isEditingRecord && (
+                <WorkflowProcessesDialog
+                    open={isWorkflowRunsOpen}
+                    onClose={() => setIsWorkflowRunsOpen(false)}
+                    tableName={tableName}
+                    recordId={recordId}
+                    onRecordChanged={onRecordChanged}
                 />
             )}
 

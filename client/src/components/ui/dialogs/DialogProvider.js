@@ -207,7 +207,7 @@ export function DialogProvider({ children }) {
                         onClose={() => setToast(null)}
                         severity={toast.severity}
                         variant="filled"
-                        sx={{ borderRadius: 2, boxShadow: 6, alignItems: 'center', minWidth: 280 }}
+                        sx={{ borderRadius: 2, boxShadow: 6, alignItems: 'center', minWidth: 280, whiteSpace: 'pre-line' }}
                     >
                         {toast.message}
                     </Alert>

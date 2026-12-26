@@ -3,6 +3,9 @@ const { executeQuery } = require('../db');
 const { normalizeBody } = require('./emailBodyService');
 const emailLogService = require('./emailLogService');
 
+// Name of the user who reviewed an email (unread_emails e LEFT JOIN users u)
+const REVIEWER_NAME = `COALESCE(NULLIF(u.display_name, ''), NULLIF(TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))), ''), u.user_name, u.email)`;
+
 class EmailService {
     // Business formatting rule helper
     toMySQLDate(date) {
@@ -63,6 +66,7 @@ class EmailService {
         `;
 
         for (const email of emails) {
+            await this.adoptLegacyRow(email);
             await executeQuery(query, [
                 email.mail_uuid,
                 email.sender_email,
@@ -75,12 +79,49 @@ class EmailService {
         }
     }
 
+    /*
+     * Emails imported before ids came from the Message-ID got a throwaway one ("uuid-<seq>-<time>"), so
+     * importing them again would add a second row. The legacy row with the same received time takes the
+     * message's id instead, and the upsert then refreshes it (e.g. a subject whose accents were lost).
+     */
+    async adoptLegacyRow(email) {
+        if (!email.mail_uuid || email.mail_uuid.startsWith('uuid-')) return;
+        const existing = await executeQuery('SELECT id FROM unread_emails WHERE mail_uuid = ?', [email.mail_uuid]);
+        if (existing.length) return;
+        const legacy = await executeQuery(
+            `SELECT id FROM unread_emails WHERE mail_uuid LIKE 'uuid-%' AND received_at = ?`,
+            [this.toMySQLDate(email.received_at)]
+        );
+        if (legacy.length !== 1) return;
+        await executeQuery('UPDATE unread_emails SET mail_uuid = ? WHERE id = ?', [email.mail_uuid, legacy[0].id]);
+    }
+
+    // Marks an email as reviewed by `userId`, or back to not reviewed; resolves to its review state or null
+    async setReviewed(id, reviewed, userId) {
+        const result = await executeQuery(
+            reviewed
+                ? 'UPDATE unread_emails SET reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ? WHERE id = ?'
+                : 'UPDATE unread_emails SET reviewed_at = NULL, reviewed_by = NULL WHERE id = ?',
+            reviewed ? [userId || null, id] : [id]
+        );
+        if (!result.affectedRows) return null;
+        const rows = await executeQuery(
+            `SELECT e.id, e.reviewed_at, e.reviewed_by, ${REVIEWER_NAME} AS reviewed_by_name
+             FROM unread_emails e LEFT JOIN users u ON u.id = e.reviewed_by WHERE e.id = ?`,
+            [id]
+        );
+        return rows[0] || null;
+    }
+
     async getPaginatedEmails(page, limit, sort) {
         const offset = (page - 1) * limit;
         const order = sort.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
 
         // Bodies can be several MB (attachments): the list only needs the preview, the body is loaded on open
-        const dataQuery = `SELECT id, mail_uuid, sender_email, subject, received_at, snippet, is_read FROM unread_emails ORDER BY received_at ${order} LIMIT ? OFFSET ?`;
+        const dataQuery = `SELECT e.id, e.mail_uuid, e.sender_email, e.subject, e.received_at, e.snippet, e.is_read,
+            e.reviewed_at, e.reviewed_by, ${REVIEWER_NAME} AS reviewed_by_name
+            FROM unread_emails e LEFT JOIN users u ON u.id = e.reviewed_by
+            ORDER BY e.received_at ${order} LIMIT ? OFFSET ?`;
         const countQuery = `SELECT COUNT(*) as total FROM unread_emails`;
 
         const [rows, countResult] = await Promise.all([

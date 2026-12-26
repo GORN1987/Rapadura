@@ -14,6 +14,7 @@ import StopIcon from '@mui/icons-material/Stop';
 import {
     cancelAiSearch, deleteAiSearch, fetchAiSearch, fetchAiSearches, setAiFlagStatus, startAiSearch
 } from '../api/emailAiSearchApi';
+import { formatDuration, timingText } from '../../../utils/aiSearchTiming';
 
 const POLL_MS = 2500;
 
@@ -39,7 +40,7 @@ const formatDate = (value) => (value ? new Date(value).toLocaleString() : '');
 function FlagCard({ flag, onOpen, onSetStatus, busy }) {
     const { email } = flag;
     return (
-        <Card variant="outlined" sx={{ borderRadius: 2, opacity: flag.status === 'dismissed' ? 0.65 : 1 }}>
+        <Card variant="outlined" sx={{ borderRadius: 2, flexShrink: 0, opacity: flag.status === 'dismissed' ? 0.65 : 1 }}>
             <CardContent sx={{ pb: 1 }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                     <Typography variant="subtitle2" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
@@ -253,11 +254,11 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                 variant="contained"
                                 startIcon={<AutoAwesomeIcon />}
                                 disabled={!query.trim() || isRunning || busy}
-                                sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}
+                                sx={{ textTransform: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}
                             >
                                 Search with AI
                             </Button>
-                            <Badge badgeContent={pendingCount} color="error">
+                            <Badge badgeContent={pendingCount} color="error" sx={{ flexShrink: 0 }}>
                                 <Button
                                     variant="outlined"
                                     startIcon={<FlagIcon />}
@@ -277,6 +278,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
                             <Typography variant="body2" color="text.secondary">
                                 Reading emails for “{search.query}” · {search.processed}/{search.total} · {search.flagged} flagged
+                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
                             </Typography>
                             <Button size="small" color="inherit" startIcon={<StopIcon />} onClick={cancel} sx={{ textTransform: 'none' }}>
                                 Cancel
@@ -318,6 +320,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                         <Typography variant="body2" noWrap>{s.query}</Typography>
                                         <Typography variant="caption" color="text.secondary">
                                             {formatDate(s.createdAt)} · {s.flagged} flagged{s.pending ? ` · ${s.pending} to review` : ''}
+                                            {s.status !== 'running' && s.durationSeconds != null ? ` · took ${formatDuration(s.durationSeconds)}` : ''}
                                         </Typography>
                                     </Box>
                                 </MenuItem>
@@ -336,6 +339,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                             <Typography variant="caption" color="text.secondary">
                                 {search.processed}/{search.total} emails read · {search.flagged} flagged
                                 {search.errors ? ` · ${search.errors} not evaluated` : ''}
+                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
                             </Typography>
                             {isRunning && <CircularProgress size={14} />}
                         </Stack>
@@ -356,7 +360,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                 </Box>
                 <Divider />
 
-                <Stack spacing={1.5} sx={{ p: 2, overflowY: 'auto', flexGrow: 1 }}>
+                <Stack spacing={1.5} sx={{ p: 2, overflowY: 'auto', flexGrow: 1, minHeight: 0 }}>
                     {visibleFlags.length === 0 ? (
                         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
                             {isRunning

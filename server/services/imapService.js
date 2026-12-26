@@ -1,8 +1,25 @@
 const Imap = require('node-imap');
 const { simpleParser } = require('mailparser');
-const emailService = require('./emailService');
 const emailLogService = require('./emailLogService');
+const crypto = require('crypto');
 const { normalizeBody, toSnippet } = require('./emailBodyService');
+const { fixHeaderCharset } = require('./mailHeaderCharset');
+
+// Reads a stream to the end as one Buffer
+const readStream = (stream) => new Promise((resolve, reject) => {
+    const chunks = [];
+    stream.on('data', (chunk) => chunks.push(chunk));
+    stream.once('end', () => resolve(Buffer.concat(chunks)));
+    stream.once('error', reject);
+});
+
+// Identifies a message across syncs, so importing it again updates its row instead of adding one
+const messageUuid = (parsed, raw) => {
+    if (parsed.messageId) return `msgid:${parsed.messageId}`.slice(0, 255);
+    const end = raw.indexOf('\r\n\r\n');
+    const header = end === -1 ? raw : raw.subarray(0, end);
+    return `sha1:${crypto.createHash('sha1').update(header).digest('hex')}`;
+};
 class ImapService {
     // options: { port, tls, account: { id, name } } (993 over TLS by default; account for the email log)
     fetchAndSaveEmails(username, password, imapServer, { port = 993, tls = true, account = {} } = {}) {
@@ -64,6 +81,8 @@ class ImapService {
                             mailCount++;
                             if (mailCount !== targetResults.length) return;
                             try {
+                                // Required here: emailService requires this module, so at load time it isn't ready yet
+                                const emailService = require('./emailService');
                                 await emailService.saveEmailsToDB(emailList);
                                 resolve(emailList.length);
                             } catch (dbErr) {
@@ -74,8 +93,17 @@ class ImapService {
                         };
 
                         fetch.on('message', (msg, seqno) => {
-                            msg.on('body', (stream) => {
-                                simpleParser(stream, async (err, parsed) => {
+                            msg.on('body', async (stream) => {
+                                let raw;
+                                try {
+                                    // Headers written in Latin-1 would lose their accents in the parser
+                                    raw = fixHeaderCharset(await readStream(stream));
+                                } catch (readErr) {
+                                    await logMessageProblem('error', seqno, `could not be read and was skipped: ${readErr.message}`, readErr);
+                                    await finishMessage();
+                                    return;
+                                }
+                                simpleParser(raw, async (err, parsed) => {
                                     if (err) {
                                         console.error(`Error parsing message ${seqno}:`, err);
                                         await logMessageProblem('error', seqno, `could not be parsed and was skipped: ${err.message}`, err);
@@ -95,7 +123,7 @@ class ImapService {
                                     }
 
                                     const emailData = {
-                                        mail_uuid: `uuid-${seqno}-${Date.now()}`,
+                                        mail_uuid: messageUuid(parsed, raw),
                                         sender_email: parsed.from ? parsed.from.text : `sender-${seqno}@example.com`,
                                         subject: parsed.subject || `Subject ${seqno}`,
                                         received_at: parsed.date ? parsed.date.toISOString() : new Date().toISOString(),

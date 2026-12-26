@@ -8,6 +8,7 @@ const templateService = require('./templateService');
 const uploadService = require('./uploadService');
 const valueListService = require('./valueListService');
 const moduleLogicService = require('./moduleLogicService');
+const workflowService = require('./workflowService');
 const { normalizeEmailValue } = require('./emailAddresses');
 
 const ALGORITHM = 'aes-256-gcm';
@@ -170,7 +171,8 @@ class ModuleService {
     /**
      * Sanitizes and enforces stored registry_module_layouts options on input data
      */
-    async applyLayoutConstraints(tableName, recordData, isUpdate = false) {
+    // ignoreReadOnly: keep values of read-only fields (changes made by workflows, not by users)
+    async applyLayoutConstraints(tableName, recordData, isUpdate = false, { ignoreReadOnly = false } = {}) {
         const layoutObj = await this.getModuleLayout(tableName);
         if (!layoutObj) return { ...recordData };
 
@@ -188,7 +190,7 @@ class ModuleService {
             }
 
             // Strip updates to read-only layout fields
-            if (isUpdate && config.isReadOnly && originalKey !== undefined) {
+            if (isUpdate && config.isReadOnly && !ignoreReadOnly && originalKey !== undefined) {
                 delete processedData[originalKey];
             }
         }
@@ -607,6 +609,7 @@ class ModuleService {
         await executeQuery('DELETE FROM user_permissions WHERE module_name = ?', [tableName]);
         await executeQuery('DELETE FROM saved_reports WHERE module_name = ?', [tableName]);
         await templateService.deleteModuleTemplates(tableName);
+        await workflowService.deleteModuleWorkflows(tableName);
 
         const dashboards = await executeQuery('SELECT id, dashlets_config FROM user_dashboards');
         for (const dashboard of dashboards) {
@@ -687,7 +690,11 @@ class ModuleService {
         return rows[0] || null;
     }
 
-    async insertModuleRecord(tableName, rawRecordData, { user } = {}) {
+    /*
+     * Options: user (who saves), skipWorkflows (don't run the module's workflows).
+     * The result carries workflowMessages: messages of the workflows to show the user.
+     */
+    async insertModuleRecord(tableName, rawRecordData, { user, skipWorkflows = false } = {}) {
         if (!validateIdentifier(tableName)) throw new Error('Unsafe table identifier.');
 
         const { teams, data: submittedData } = extractTeams(rawRecordData);
@@ -756,22 +763,28 @@ class ModuleService {
             moduleLogicService.runAfter('afterCreate', { tableName, recordId: result.insertId, before: null, after, user });
         }
 
+        result.workflowMessages = await this.runWorkflows('create', tableName, result.insertId, null, user, skipWorkflows);
         return result;
     }
 
-    async updateModuleRecord(tableName, recordId, rawRecordData, { user } = {}) {
+    /*
+     * Options: user (who saves), skipWorkflows (don't run the module's workflows: used by workflows'
+     * own changes), ignoreReadOnly (also write fields the layout makes read-only).
+     * The result carries workflowMessages: messages of the workflows to show the user.
+     */
+    async updateModuleRecord(tableName, recordId, rawRecordData, { user, skipWorkflows = false, ignoreReadOnly = false } = {}) {
         if (!validateIdentifier(tableName)) throw new Error('Unsafe table identifier.');
         if (!Number.isInteger(Number(recordId))) throw new Error('Record ID must be an integer.');
 
         const { teams, data: submittedData } = extractTeams(rawRecordData);
-        const recordData = await this.applyLayoutConstraints(tableName, submittedData, true);
+        const recordData = await this.applyLayoutConstraints(tableName, submittedData, true, { ignoreReadOnly });
 
-        // Custom module logic (server/moduleLogic) compares the record before and after the save, and
-        // may change the submitted values or reject the update
-        const before = moduleLogicService.hasHandlers(tableName, ['beforeUpdate', 'afterUpdate'])
-            ? await this.getRecordRow(tableName, recordId)
-            : null;
-        if (before) {
+        // Custom module logic (server/moduleLogic) and workflows compare the record before and after
+        // the save; module logic may change the submitted values or reject the update
+        const hasLogic = moduleLogicService.hasHandlers(tableName, ['beforeUpdate', 'afterUpdate']);
+        const hasWorkflows = !skipWorkflows && (await workflowService.getEnabled(tableName)).length > 0;
+        const before = hasLogic || hasWorkflows ? await this.getRecordRow(tableName, recordId) : null;
+        if (before && hasLogic) {
             await moduleLogicService.runBefore('beforeUpdate', { tableName, recordId: Number(recordId), data: recordData, before, user });
         }
 
@@ -791,7 +804,8 @@ class ModuleService {
             await this.saveRecordTeams(tableName, recordId, teams, false);
             // Teams live outside the record row, so the row's "on update" doesn't fire
             await executeQuery(`UPDATE \`${tableName}\` SET date_modified = CURRENT_TIMESTAMP WHERE id = ?`, [recordId]);
-            return { affectedRows: 1 };
+            const workflowMessages = await this.runWorkflows('update', tableName, Number(recordId), before, user, !hasWorkflows);
+            return { affectedRows: 1, workflowMessages };
         }
 
         if (fields.length === 0) {
@@ -843,11 +857,26 @@ class ModuleService {
         ));
         await this.saveRecordTeams(tableName, recordId, teams, false);
 
-        if (before) {
+        if (before && hasLogic) {
             const after = await this.getRecordRow(tableName, recordId);
             moduleLogicService.runAfter('afterUpdate', { tableName, recordId: Number(recordId), before, after, user });
         }
+        result.workflowMessages = await this.runWorkflows('update', tableName, Number(recordId), before, user, !hasWorkflows);
         return result;
+    }
+
+    // Runs the module's workflows on a saved record; resolves to the messages to show the user
+    async runWorkflows(event, tableName, recordId, before, user, skip = false) {
+        if (skip) return [];
+        try {
+            if (!(await workflowService.getEnabled(tableName)).length) return [];
+            const after = await this.getRecordRow(tableName, recordId);
+            if (!after) return [];
+            return await workflowService.run({ event, tableName, recordId: Number(recordId), before, after, user });
+        } catch (err) {
+            console.error(`Workflows of ${tableName} #${recordId} failed:`, err);
+            return [];
+        }
     }
 }
 

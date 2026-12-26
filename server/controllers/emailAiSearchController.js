@@ -1,6 +1,7 @@
 const emailAiSearchService = require('../services/emailAiSearchService');
 const aiSettingsService = require('../services/aiSettingsService');
 const { OllamaError } = require('../services/ollamaService');
+const uploadService = require('../services/uploadService');
 
 const sendError = (res, error, context) => {
     if (
@@ -110,6 +111,17 @@ class EmailAiSearchController {
             return res.json({ success: true, settings });
         } catch (error) {
             return sendError(res, error, 'Failed to save the AI settings');
+        }
+    }
+
+    // POST /api/ai-settings/avatar  body: the image — stores it; the path goes in agentAvatar when saving
+    async uploadAvatar(req, res) {
+        try {
+            const { path } = await uploadService.saveImage(req.body);
+            return res.status(201).json({ success: true, path });
+        } catch (error) {
+            if (error instanceof uploadService.UploadError) return res.status(400).json({ success: false, message: error.message });
+            return sendError(res, error, 'Failed to upload the avatar');
         }
     }
 

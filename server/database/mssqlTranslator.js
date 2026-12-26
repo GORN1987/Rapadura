@@ -155,6 +155,7 @@ const bindParameters = (text, params = []) => {
 const rewriteExpressions = (text) => text
     .replace(/\bDATE_ADD\(\s*(?:NOW\(\)|CURRENT_TIMESTAMP)\s*,\s*INTERVAL\s+(@p\d+|\d+)\s+DAY\s*\)/gi, 'DATEADD(day, $1, GETDATE())')
     .replace(/\b(?:NOW\(\)|CURRENT_TIMESTAMP)\s*-\s*INTERVAL\s+(@p\d+|\d+)\s+DAY\b/gi, 'DATEADD(day, -($1), GETDATE())')
+    .replace(/\bTIMESTAMPDIFF\(\s*SECOND\s*,/gi, 'DATEDIFF(second,')
     .replace(/\bNOW\(\)/gi, 'GETDATE()')
     .replace(/\bDATABASE\(\)/gi, 'SCHEMA_NAME()')
     .replace(/\bCAST\(([^()]+?)\s+AS\s+CHAR\)/gi, 'CAST($1 AS NVARCHAR(MAX))')

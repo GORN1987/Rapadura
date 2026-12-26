@@ -10,6 +10,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import BugReportIcon from '@mui/icons-material/BugReport';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import DashboardLayout from '../layouts/DashboardLayout';
 import DashboardHomeView from './DashboardHomeView';
 import AdminHubView from '../../admin/views/AdminHubView';
@@ -20,8 +21,12 @@ import ModuleBuilderDashboard from '../../admin/views/ModuleBuilderDashboard';
 import TemplateManager from '../../admin/views/TemplateManager';
 import ValueListManager from '../../admin/views/ValueListManager';
 import EmailListManager from '../../emails/views/EmailListManager';
+import DocumentAiSearchView from '../../documents/views/DocumentAiSearchView';
+import AssistantWidget from '../../assistant/components/AssistantWidget';
 import DynamicModuleManager from '../../dynamic-modules/views/DynamicModuleManager';
 import ReportBuilderView from '../../reports/views/ReportBuilderView';
+import WorkflowListView from '../../workflows/views/WorkflowListView';
+import WorkflowDesignerView from '../../workflows/views/WorkflowDesignerView';
 import api from '../../../api';
 
 const adminHubOptions = [
@@ -45,6 +50,13 @@ const adminHubOptions = [
         text: 'Templates',
         desc: 'Design HTML documents for a module, filled with the values of the record they are opened from.',
         icon: <DescriptionIcon sx={{ fontSize: 40, color: '#10b981' }} />
+    },
+    {
+        id: 'workflows',
+        path: '/admin/workflows',
+        text: 'Workflows',
+        desc: 'Draw automations for a module: when a record is saved, change field values, send emails and show messages.',
+        icon: <AccountTreeIcon sx={{ fontSize: 40, color: '#f97316' }} />
     },
     {
         id: 'value_lists',
@@ -71,7 +83,7 @@ const adminHubOptions = [
         id: 'ai_settings',
         path: '/admin/ai-settings',
         text: 'AI Search Settings',
-        desc: 'Set the Ollama server address and model used to search the emails with AI and flag the pertinent ones.',
+        desc: 'Set the Ollama server and models of the email and document AI searches, and the name, avatar and model of the assistant.',
         icon: <AutoAwesomeIcon sx={{ fontSize: 40, color: '#14b8a6' }} />
     },
     {
@@ -145,6 +157,7 @@ function DashboardRoot({ user, onLogout }) {
                 <Route path="login" element={<Navigate to="/dashboard" replace />} />
                 <Route path="dashboard" element={<DashboardHomeView />} />
                 <Route path="emails" element={<EmailListManager />} />
+                <Route path="documents" element={<DocumentAiSearchView />} />
                 <Route
                     path="users/*"
                     element={<DynamicModuleManager tableName="users" displayName="User Application Accounts" basePath="/users" />}
@@ -157,6 +170,8 @@ function DashboardRoot({ user, onLogout }) {
                 />
                 <Route path="admin/templates/*" element={<TemplateManager dynamicModules={dynamicModules} />} />
                 <Route path="admin/lists" element={<ValueListManager />} />
+                <Route path="admin/workflows" element={<WorkflowListView />} />
+                <Route path="admin/workflows/:id" element={<WorkflowDesignerView />} />
                 <Route path="admin/settings" element={<EmailSettingsView />} />
                 <Route path="admin/email-logs" element={<EmailLogsView />} />
                 <Route path="admin/ai-settings" element={<AiSettingsView />} />
@@ -177,6 +192,8 @@ function DashboardRoot({ user, onLogout }) {
                     }
                 />
             </Routes>
+            {/* The AI assistant, at the bottom right of every page */}
+            <AssistantWidget />
         </DashboardLayout>
     );
 }

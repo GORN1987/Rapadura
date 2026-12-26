@@ -9,10 +9,12 @@ const moduleService = require('./moduleService');
 const valueListService = require('./valueListService');
 const emailAccountService = require('./emailAccountService');
 const moduleLogicService = require('./moduleLogicService');
+const workflowService = require('./workflowService');
 const emailLogService = require('./emailLogService');
 const mcpOAuth = require('../mcp/oauthProvider');
 const aiSettingsService = require('./aiSettingsService');
 const emailAiSearchService = require('./emailAiSearchService');
+const documentAiSearchService = require('./documentAiSearchService');
 const { SYSTEM_FIELDS } = require('./systemFields');
 const { ensureCoreTables } = require('./coreSchema');
 const { STANDARD_LAYOUTS } = require('./standardLayouts');
@@ -267,10 +269,22 @@ const runSystemSetup = async () => {
     await uploadService.ensureDirectory();
     await emailAccountService.ensureTable();
     await moduleLogicService.ensureTable();
+    await workflowService.ensureTable();
     await emailLogService.ensureTables();
     await mcpOAuth.ensureTables();
     await aiSettingsService.ensureTable();
+    // Model that reads images and scanned PDFs in the document AI search
+    await addColumnIfMissing('ai_settings', 'vision_model', 'VARCHAR(255) NULL');
+    // The assistant (chat agent): shown or not, name, avatar and model
+    await addColumnIfMissing('ai_settings', 'agent_enabled', 'TINYINT(1) NOT NULL DEFAULT 1');
+    await addColumnIfMissing('ai_settings', 'agent_name', 'VARCHAR(100) NULL');
+    await addColumnIfMissing('ai_settings', 'agent_avatar', 'VARCHAR(255) NULL');
+    await addColumnIfMissing('ai_settings', 'agent_model', 'VARCHAR(255) NULL');
     await emailAiSearchService.ensureTables();
+    await documentAiSearchService.ensureTables();
+    // Emails a user marked as reviewed in the email list
+    await addColumnIfMissing('unread_emails', 'reviewed_at', 'DATETIME NULL');
+    await addColumnIfMissing('unread_emails', 'reviewed_by', 'INT NULL');
     await ensureStandardDateFields();
 };
 

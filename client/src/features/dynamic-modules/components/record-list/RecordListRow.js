@@ -11,6 +11,7 @@ import { saveModuleRecord } from '../../api/moduleRecordsApi';
 import { TeamChips } from '../record-form/FieldDisplayValue';
 import { FileLink } from '../record-form/FileField';
 import { useDialogs } from '../../../../components/ui/dialogs/DialogProvider';
+import { showWorkflowMessages } from '../../../../utils/workflowMessages';
 import {
     canEditField, formatDateTime, getListOptionLabel, isBooleanField, isDateField, isEmptyValue, isFileField, isListField,
     isTeamsField
@@ -94,8 +95,9 @@ const EditingRow = ({ tableName, columns, row, nameColumns = [], recordPath, has
 
         setSaving(true);
         try {
-            await saveModuleRecord(tableName, getRowId(row), changes);
+            const response = await saveModuleRecord(tableName, getRowId(row), changes);
             onSaved();
+            showWorkflowMessages(dialogs, response?.data?.workflowMessages);
         } catch (error) {
             console.error('Error saving record:', error);
             setSaving(false);

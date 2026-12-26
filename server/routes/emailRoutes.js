@@ -9,5 +9,6 @@ const router = express.Router();
 router.post('/fetch-emails', verifyToken, emailController.triggerFetch);
 router.get('/emails', verifyToken, emailController.getEmails);
 router.get('/emails/:id/body', verifyToken, emailController.getEmailBody);
+router.put('/emails/:id/review', verifyToken, emailController.setReviewed);
 
 module.exports = router;

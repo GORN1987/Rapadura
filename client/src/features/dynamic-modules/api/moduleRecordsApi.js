@@ -63,6 +63,12 @@ export const fetchRecordAudit = async (tableName, recordId) => {
     return { entries: res.data?.entries || [], auditedFields: res.data?.auditedFields || [] };
 };
 
+// Workflow processes of the record: { inProgress, finished } (runs with their step log and what they wait for)
+export const fetchRecordWorkflowRuns = async (tableName, recordId) => {
+    const res = await api.get(`modules/${tableName}/record/${recordId}/workflow-runs`);
+    return { inProgress: res.data?.inProgress || [], finished: res.data?.finished || [] };
+};
+
 // Templates configured for the module ({ id, name }), offered in the record's Actions menu
 export const fetchModuleTemplates = async (tableName) => {
     const res = await api.get(`modules/${tableName}/templates`);
