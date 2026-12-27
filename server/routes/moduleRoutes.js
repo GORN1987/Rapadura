@@ -1,6 +1,7 @@
 const express = require('express');
 const { checkPermission, requireAdmin, hasModulePermission } = require('../middlewares/authorizeModule');
 const moduleController = require('../controllers/moduleController');
+const moduleCaptureController = require('../controllers/moduleCaptureController');
 const relationshipController = require('../controllers/relationshipController');
 const templateController = require('../controllers/templateController');
 const uploadService = require('../services/uploadService');
@@ -56,6 +57,16 @@ router.post(
     express.raw({ type: '*/*', limit: uploadService.MAX_FILE_BYTES }),
     moduleController.uploadFieldFile
 );
+
+// --- Filling a record from a picture or PDF: the request body is the file itself (it isn't kept) ---
+router.get('/:tableName/capture', canRead, moduleCaptureController.getStatus);
+router.post(
+    '/:tableName/capture',
+    canCreateOrUpdate,
+    express.raw({ type: '*/*', limit: uploadService.MAX_FILE_BYTES }),
+    moduleCaptureController.capture
+);
+router.post('/:tableName/capture/resolve', canCreateOrUpdate, moduleCaptureController.resolve);
 
 // --- Record links shown in relationship subpanels ---
 // The target module's permissions are checked in the controller.

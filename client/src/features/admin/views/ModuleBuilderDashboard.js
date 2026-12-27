@@ -78,6 +78,7 @@ function ModuleEditRoute({ modulesList, modulesLoaded, onSaveComplete, showNotif
                     display_name: mod.source_name ?? mod.display_name,
                     table_name: mod.table_name,
                     icon: mod.icon,
+                    capture: mod.capture,
                     fields: filteredFields.length > 0 ? filteredFields : [
                         { id: `field-${Date.now()}`, name: '', type: 'VARCHAR(255)', isRequired: false, isReadOnly: false, isRelationship: false, relatedTable: '' }
                     ]

@@ -10,6 +10,7 @@
  */
 const { executeQuery } = require('../db');
 const moduleService = require('./moduleService');
+const moduleCaptureService = require('./moduleCaptureService');
 const relationshipService = require('./relationshipService');
 const valueListService = require('./valueListService');
 const { isSystemField } = require('./systemFields');
@@ -120,11 +121,14 @@ const exportPackage = async ({ name, version, description = '', tableNames } = {
             fields.push(entry);
         }
 
+        const captureConfig = await moduleCaptureService.getConfig(module.table_name);
         packageModules.push({
             tableName: module.table_name,
             displayName: module.display_name,
             icon: module.icon || null,
             fields,
+            // Filling records from a picture or PDF, only for the modules that have it on
+            ...(captureConfig.enabled ? { capture: captureConfig } : {}),
             layout: await moduleService.getModuleLayout(module.table_name)
         });
     }
@@ -246,6 +250,11 @@ const installPackage = async (pkg, { adopt = false, log = () => {} } = {}) => {
                 await executeQuery('UPDATE registry_relationships SET subpanel_config = ? WHERE id = ?', [JSON.stringify(rel.subpanels), id]);
             }
             log(`Created ${rel.type} ${rel.primaryTable} -> ${rel.relatedTable}${rel.fieldName ? ` (${rel.fieldName})` : ''}.`);
+        }
+
+        // After the relationships, whose link fields the settings may refer to
+        for (const module of pkg.modules) {
+            if (module.capture) await moduleCaptureService.saveConfig(module.tableName, module.capture);
         }
 
         for (const module of pkg.modules) {

@@ -633,7 +633,7 @@ class ModuleService {
     }
 
     async getAllModules() {
-        return await executeQuery('SELECT display_name, table_name, is_system, icon FROM registry_modules ORDER BY display_name ASC');
+        return await executeQuery('SELECT display_name, table_name, is_system, icon, capture_config FROM registry_modules ORDER BY display_name ASC');
     }
 
     async deleteModuleRecord(tableName, recordId) {

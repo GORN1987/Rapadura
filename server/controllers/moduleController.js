@@ -5,6 +5,7 @@ const auditService = require('../services/auditService');
 const listPreferenceService = require('../services/listPreferenceService');
 const uploadService = require('../services/uploadService');
 const workflowService = require('../services/workflowService');
+const moduleCaptureService = require('../services/moduleCaptureService');
 const { executeQuery } = require('../db');
 const { fieldLabel, getLanguage, listItemLabel, moduleLabel, t } = require('../i18n');
 
@@ -180,7 +181,7 @@ class ModuleController {
     }
 
     async createDynamicTable(req, res) {
-        const { displayName, tableName, fields, icon } = req.body;
+        const { displayName, tableName, fields, icon, capture } = req.body;
 
         if (!displayName || !tableName || !fields || !Array.isArray(fields) || fields.length === 0) {
             return res.status(400).json({ success: false, message: t('Missing module configuration schema properties.') });
@@ -188,6 +189,7 @@ class ModuleController {
 
         try {
             await moduleService.createModuleSchema(displayName, tableName, fields, icon);
+            if (capture !== undefined) await moduleCaptureService.saveConfig(tableName, capture);
             return res.json({ success: true, message: t('Table deployed successfully.') });
         } catch (error) {
             console.error('Module Generation Failure:', error);
@@ -196,7 +198,7 @@ class ModuleController {
     }
 
     async updateModuleSchema(req, res) {
-        const { displayName, tableName, fields, icon } = req.body;
+        const { displayName, tableName, fields, icon, capture } = req.body;
 
         if (!displayName || !tableName || !fields || !Array.isArray(fields) || fields.length === 0) {
             return res.status(400).json({
@@ -207,6 +209,7 @@ class ModuleController {
 
         try {
             await moduleService.updateModuleSchema(displayName, tableName, fields, icon);
+            if (capture !== undefined) await moduleCaptureService.saveConfig(tableName, capture);
             return res.json({
                 success: true,
                 message: t('Module schema definitions altered successfully.')
@@ -271,8 +274,10 @@ class ModuleController {
 
     async getModules(req, res) {
         try {
-            const modules = (await moduleService.getAllModules()).map((module) => ({
+            const modules = (await moduleService.getAllModules()).map(({ capture_config: captureConfig, ...module }) => ({
                 ...module,
+                // Filling records from a picture or PDF, set in the Module Builder
+                capture: moduleCaptureService.parseConfig(captureConfig),
                 display_name: moduleLabel(module.table_name, module.display_name),
                 // Name as typed in the Module Builder, before translation
                 source_name: module.display_name

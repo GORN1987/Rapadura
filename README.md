@@ -38,6 +38,19 @@ docker compose up -d --build -V
 **AI email search:** to use Ollama running on your computer, set its address in the AI settings to
 `http://host.docker.internal:11434` (inside a container, `localhost` is the container itself).
 
+## Filling records from a picture or PDF
+
+Turn it on per module in Admin › Module Builder › Edit Fields, under **Fill from a picture or PDF**:
+choose the fields it may fill, describe where each one is in the document (optional) and pick the File
+field that keeps the document (optional).
+
+While creating or editing a record, users then upload a PDF or picture, or take a picture. A drawer
+shows the value suggested for each field and the other details found, which can be put in any field.
+Nothing is saved until they insert the values and save the record.
+
+It uses the Ollama server of the AI settings. Pictures and scanned PDFs need a model that reads
+pictures. The camera inside the page needs `https` or `localhost`; phones open their own camera app.
+
 ## Languages
 
 The app comes in English, Spanish and Portuguese.

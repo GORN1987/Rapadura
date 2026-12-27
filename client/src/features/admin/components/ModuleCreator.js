@@ -10,6 +10,7 @@ import api from '../../../api';
 import ModuleIconPicker from '../../../components/ui/ModuleIconPicker';
 import { DEFAULT_MODULE_ICON } from '../../../components/ui/moduleIcons';
 import FieldSettingsDialog, { getFieldTypeLabel } from './FieldSettingsDialog';
+import CaptureSettings, { EMPTY_CAPTURE } from './CaptureSettings';
 import { rich, t } from '../../../i18n';
 
 function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'create' }) {
@@ -17,6 +18,8 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
     const [tableName, setTableName] = useState('');
     const [icon, setIcon] = useState(DEFAULT_MODULE_ICON);
     const [fields, setFields] = useState([]);
+    // Filling records from a picture or PDF
+    const [capture, setCapture] = useState(EMPTY_CAPTURE);
     const [existingModules, setExistingModules] = useState([]);
     const [status, setStatus] = useState({ type: '', message: '' });
     const [loading, setLoading] = useState(false);
@@ -44,6 +47,7 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
             setDisplayName(initialData.display_name || '');
             setTableName(initialData.table_name || '');
             setIcon(initialData.icon || DEFAULT_MODULE_ICON);
+            setCapture({ ...EMPTY_CAPTURE, ...initialData.capture });
             
             if (initialData.fields && initialData.fields.length > 0) {
                 const editableFields = initialData.fields.filter(
@@ -73,6 +77,7 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
             setDisplayName('');
             setTableName('');
             setIcon(DEFAULT_MODULE_ICON);
+            setCapture(EMPTY_CAPTURE);
             setFields([
                 { 
                     id: 'core-name', 
@@ -166,7 +171,7 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
         }));
 
         try {
-            const response = await api.post(endpoint, { displayName, tableName, icon, fields: structuralPayload });
+            const response = await api.post(endpoint, { displayName, tableName, icon, fields: structuralPayload, capture });
             if (response.data.success) {
                 if (onModuleCreated) onModuleCreated();
             } else {
@@ -266,6 +271,9 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                         <Button variant="outlined" startIcon={<AddIcon />} onClick={handleAddField} disabled={loading}>
                             {t('Add Field')}
                         </Button>
+                    </Grid>
+                    <Grid size={12}>
+                        <CaptureSettings value={capture} onChange={setCapture} fields={fields} tableName={tableName} disabled={loading} />
                     </Grid>
                     <Grid size={12} sx={{ mt: 2 }}>
                         <Button type="submit" variant="contained" startIcon={<SaveIcon />} disabled={loading} sx={{ py: 1.2, px: 4, borderRadius: '8px', bgcolor: 'primary.main' }}>

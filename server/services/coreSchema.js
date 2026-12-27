@@ -22,6 +22,7 @@ const CORE_TABLES = {
             table_name VARCHAR(64) NOT NULL,
             is_system TINYINT(1) NOT NULL DEFAULT 0,
             icon VARCHAR(50) NULL,
+            capture_config TEXT NULL,
             UNIQUE KEY uq_registry_modules_table (table_name)
         )`,
     registry_module_fields: `

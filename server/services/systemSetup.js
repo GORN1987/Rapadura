@@ -254,6 +254,8 @@ const runSystemSetup = async () => {
     await ensureCoreTables();
     await addColumnIfMissing('registry_modules', 'is_system', 'TINYINT(1) NOT NULL DEFAULT 0');
     await addColumnIfMissing('registry_modules', 'icon', 'VARCHAR(50) NULL');
+    // Settings of filling records from a picture or PDF (see moduleCaptureService)
+    await addColumnIfMissing('registry_modules', 'capture_config', 'TEXT NULL');
     await relationshipService.syncFieldRelationships(); // creates registry_relationships if needed
     await addColumnIfMissing('registry_relationships', 'is_system', 'TINYINT(1) NOT NULL DEFAULT 0');
 

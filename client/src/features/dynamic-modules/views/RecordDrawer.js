@@ -10,6 +10,7 @@ import RecordDrawerHeader from '../components/record-form/RecordDrawerHeader';
 import RecordLayoutGrid from '../components/record-form/RecordLayoutGrid';
 import FieldCard from '../components/record-form/FieldCard';
 import RelatedRecordsSection from '../components/record-form/RelatedRecordsSection';
+import RecordCaptureBar from '../components/record-capture/RecordCaptureBar';
 import AuditLogDialog from '../components/record-form/AuditLogDialog';
 import WorkflowProcessesDialog from '../components/record-form/WorkflowProcessesDialog';
 import TemplateViewerDialog from '../components/record-form/TemplateViewerDialog';
@@ -176,6 +177,12 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
         setInlineEditFields({});
     };
 
+    // Values taken from a picture or PDF: the form opens for editing, so they can be checked before saving
+    const handleFillFromDocument = (entries) => {
+        entries.forEach(({ col, value }) => handleFieldChange(col, value, { touch: true }));
+        setIsFormInEditMode(true);
+    };
+
     const isFieldEditable = (col) => {
         if (col.isReadOnly || !hasEditPermission) return false;
         return isFormInEditMode || Boolean(inlineEditFields[col.name]);
@@ -250,6 +257,16 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
             />
 
             <Box sx={{ p: { xs: 2, sm: 3 }, flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
+                {/* Upload or take a picture (or PDF) to fill the fields, when the module has it on */}
+                {!loading && hasEditPermission && (
+                    <RecordCaptureBar
+                        tableName={tableName}
+                        fields={fields}
+                        formData={formData}
+                        isExisting={isEditingRecord}
+                        onFill={handleFillFromDocument}
+                    />
+                )}
                 {loading ? (
                     <CenteredContent>
                         <CircularProgress size={32} color="primary" />
