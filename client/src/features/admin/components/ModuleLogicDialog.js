@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import { fetchModuleLogic, saveModuleLogic } from '../api/moduleLogicApi';
 import ConfigFieldInput from '../../../components/ui/forms/ConfigFieldInput';
+import { t } from '../../../i18n';
 
 // One logic: enable switch, settings form and its own Save
 function LogicSection({ tableName, logic }) {
@@ -18,9 +19,9 @@ function LogicSection({ tableName, logic }) {
         setStatus(null);
         try {
             await saveModuleLogic(tableName, logic.key, { enabled, config });
-            setStatus({ severity: 'success', text: 'Saved.' });
+            setStatus({ severity: 'success', text: t('Saved.') });
         } catch (err) {
-            setStatus({ severity: 'error', text: err.response?.data?.message || 'Failed to save.' });
+            setStatus({ severity: 'error', text: err.response?.data?.message || t('Failed to save.') });
         } finally {
             setSaving(false);
         }
@@ -35,7 +36,7 @@ function LogicSection({ tableName, logic }) {
                 </Box>
                 <FormControlLabel
                     control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />}
-                    label={enabled ? 'Enabled' : 'Disabled'}
+                    label={enabled ? t('Enabled') : t('Disabled')}
                     sx={{ flexShrink: 0, mr: 0 }}
                 />
             </Box>
@@ -55,7 +56,7 @@ function LogicSection({ tableName, logic }) {
 
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 2 }}>
                 <Button variant="contained" onClick={handleSave} disabled={saving} startIcon={saving ? <CircularProgress size={16} color="inherit" /> : null}>
-                    Save
+                    {t('Save')}
                 </Button>
             </Box>
         </Paper>
@@ -79,19 +80,19 @@ export default function ModuleLogicDialog({ open, tableName, title, onClose }) {
         setError('');
         fetchModuleLogic(tableName)
             .then((items) => { if (active) setLogic(items); })
-            .catch((err) => { if (active) setError(err.response?.data?.message || 'Failed to load the module logic.'); })
+            .catch((err) => { if (active) setError(err.response?.data?.message || t('Failed to load the module logic.')); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
     }, [open, tableName]);
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle>{title || 'Module Logic'}</DialogTitle>
+            <DialogTitle>{title || t('Module Logic')}</DialogTitle>
             <DialogContent dividers>
                 {loading && !logic.length ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress /></Box>
                 ) : logic.length === 0 ? (
-                    <Typography color="text.secondary">This module has no custom logic.</Typography>
+                    <Typography color="text.secondary">{t('This module has no custom logic.')}</Typography>
                 ) : (
                     logic.map((item) => (
                         <LogicSection key={item.key} tableName={tableName} logic={item} />
@@ -100,7 +101,7 @@ export default function ModuleLogicDialog({ open, tableName, title, onClose }) {
                 {error && <Alert severity="error">{error}</Alert>}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Close</Button>
+                <Button onClick={onClose}>{t('Close')}</Button>
             </DialogActions>
         </Dialog>
     );

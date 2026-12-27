@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Button, ButtonGroup, IconButton, Tooltip } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import { t } from '../../../i18n';
 
 const MIN_WIDTH = 24;
 const HANDLE_SIZE = 10;
@@ -137,7 +138,7 @@ export default function ImageResizeOverlay({ image, editorEl, containerEl, onCha
                 <Box
                     key={handle.key}
                     role="slider"
-                    aria-label="Resize image"
+                    aria-label={t('Resize image')}
                     aria-valuenow={Math.round(rect.width)}
                     onPointerDown={handlePointerDown(handle)}
                     onPointerMove={handlePointerMove}
@@ -187,10 +188,10 @@ export default function ImageResizeOverlay({ image, editorEl, containerEl, onCha
                             {preset}
                         </Button>
                     ))}
-                    <Button onClick={resetSize} sx={{ px: 1, py: 0, fontSize: 12, textTransform: 'none' }}>Original</Button>
+                    <Button onClick={resetSize} sx={{ px: 1, py: 0, fontSize: 12, textTransform: 'none' }}>{t('Original')}</Button>
                 </ButtonGroup>
-                <Tooltip title="Remove image">
-                    <IconButton size="small" color="error" onClick={removeImage} aria-label="Remove image">
+                <Tooltip title={t('Remove image')}>
+                    <IconButton size="small" color="error" onClick={removeImage} aria-label={t('Remove image')}>
                         <DeleteIcon fontSize="small" />
                     </IconButton>
                 </Tooltip>

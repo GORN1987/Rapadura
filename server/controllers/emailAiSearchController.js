@@ -2,6 +2,7 @@ const emailAiSearchService = require('../services/emailAiSearchService');
 const aiSettingsService = require('../services/aiSettingsService');
 const { OllamaError } = require('../services/ollamaService');
 const uploadService = require('../services/uploadService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (
@@ -30,7 +31,7 @@ class EmailAiSearchController {
             ]);
             return res.json({ success: true, searches, configured: settings.configured, model: settings.model });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the AI searches');
+            return sendError(res, error, t('Failed to load the AI searches'));
         }
     }
 
@@ -40,55 +41,55 @@ class EmailAiSearchController {
             const search = await emailAiSearchService.startSearch(req.user, req.body?.query);
             return res.status(201).json({ success: true, search });
         } catch (error) {
-            return sendError(res, error, 'Failed to start the AI search');
+            return sendError(res, error, t('Failed to start the AI search'));
         }
     }
 
     // GET /api/email-ai-search/:id — progress and flagged emails
     async get(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             const result = await emailAiSearchService.getSearch(id, req.user);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the AI search');
+            return sendError(res, error, t('Failed to load the AI search'));
         }
     }
 
     // POST /api/email-ai-search/:id/cancel
     async cancel(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             const search = await emailAiSearchService.cancelSearch(id, req.user);
             return res.json({ success: true, search });
         } catch (error) {
-            return sendError(res, error, 'Failed to cancel the AI search');
+            return sendError(res, error, t('Failed to cancel the AI search'));
         }
     }
 
     // DELETE /api/email-ai-search/:id
     async remove(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             await emailAiSearchService.deleteSearch(id, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete the AI search');
+            return sendError(res, error, t('Failed to delete the AI search'));
         }
     }
 
     // PATCH /api/email-ai-search/flags/:flagId  body: { status: 'pending' | 'confirmed' | 'dismissed' }
     async setFlagStatus(req, res) {
         const id = parseId(req.params.flagId);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid flag id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid flag id.') });
         try {
             await emailAiSearchService.setFlagStatus(id, req.body?.status, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update the flag');
+            return sendError(res, error, t('Failed to update the flag'));
         }
     }
 
@@ -100,7 +101,7 @@ class EmailAiSearchController {
             const settings = await aiSettingsService.getSettings();
             return res.json({ success: true, settings });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the AI settings');
+            return sendError(res, error, t('Failed to load the AI settings'));
         }
     }
 
@@ -110,7 +111,7 @@ class EmailAiSearchController {
             const settings = await aiSettingsService.saveSettings(req.body);
             return res.json({ success: true, settings });
         } catch (error) {
-            return sendError(res, error, 'Failed to save the AI settings');
+            return sendError(res, error, t('Failed to save the AI settings'));
         }
     }
 
@@ -121,7 +122,7 @@ class EmailAiSearchController {
             return res.status(201).json({ success: true, path });
         } catch (error) {
             if (error instanceof uploadService.UploadError) return res.status(400).json({ success: false, message: error.message });
-            return sendError(res, error, 'Failed to upload the avatar');
+            return sendError(res, error, t('Failed to upload the avatar'));
         }
     }
 
@@ -131,7 +132,7 @@ class EmailAiSearchController {
             const result = await aiSettingsService.test(req.body?.ollamaUrl);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'Failed to reach Ollama');
+            return sendError(res, error, t('Failed to reach Ollama'));
         }
     }
 }

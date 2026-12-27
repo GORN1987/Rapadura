@@ -1,3 +1,5 @@
+const { t } = require('../i18n');
+
 /*
  * Minimal client of the Ollama HTTP API (https://github.com/ollama/ollama/blob/main/docs/api.md).
  * The server address and model come from the AI settings (see aiSettingsService).
@@ -30,7 +32,7 @@ const normalizeUrl = (url) => String(url || '').trim().replace(/\/+$/, '');
 const request = async (baseUrl, path, { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = {}) => {
     const url = normalizeUrl(baseUrl);
     if (!/^https?:\/\/[^\s/]+/i.test(url)) {
-        throw new OllamaError('Enter the Ollama server address, e.g. http://localhost:11434.', 400);
+        throw new OllamaError(t('Enter the Ollama server address, e.g. http://localhost:11434.'), 400);
     }
 
     const timeout = AbortSignal.timeout(timeoutMs);
@@ -45,9 +47,9 @@ const request = async (baseUrl, path, { method = 'GET', body, timeoutMs = DEFAUL
             signal: combined
         });
     } catch (err) {
-        if (signal?.aborted) throw new OllamaError('Cancelled.', 499);
-        if (err.name === 'TimeoutError') throw new OllamaError(`Ollama at ${url} did not answer in time.`, 504, 'timeout');
-        throw new OllamaError(`Can't reach Ollama at ${url} (${err.cause?.code || err.message}). Check that it is running and the address is right.`, 502, 'unreachable');
+        if (signal?.aborted) throw new OllamaError(t('Cancelled.'), 499);
+        if (err.name === 'TimeoutError') throw new OllamaError(t('Ollama at {url} did not answer in time.', { url }), 504, 'timeout');
+        throw new OllamaError(t('Can\'t reach Ollama at {url} ({code}). Check that it is running and the address is right.', { url, code: err.cause?.code || err.message }), 502, 'unreachable');
     }
 
     const text = await res.text();
@@ -56,7 +58,7 @@ const request = async (baseUrl, path, { method = 'GET', body, timeoutMs = DEFAUL
 
     if (!res.ok) {
         const detail = data?.error || text || res.statusText;
-        throw new OllamaError(`Ollama answered ${res.status}: ${detail}`, res.status === 404 ? 400 : 502);
+        throw new OllamaError(t('Ollama answered {status}: {detail}', { status: res.status, detail }), res.status === 404 ? 400 : 502);
     }
     return data;
 };
@@ -130,11 +132,11 @@ const chatJson = async (baseUrl, {
         }
         if (data?.done_reason === 'length') {
             throw new OllamaError(content
-                ? `The model's answer was cut off before it finished: ${content.slice(0, 200)}`
-                : 'The model ran out of answer space before answering (it spent it reasoning).');
+                ? t('The model\'s answer was cut off before it finished: {content}', { content: content.slice(0, 200) })
+                : t('The model ran out of answer space before answering (it spent it reasoning).'));
         }
-        if (!content.trim()) throw new OllamaError('The model gave an empty answer.');
-        throw new OllamaError(`The model's answer was not valid JSON: ${content.slice(0, 200)}`);
+        if (!content.trim()) throw new OllamaError(t('The model gave an empty answer.'));
+        throw new OllamaError(t('The model\'s answer was not valid JSON: {content}', { content: content.slice(0, 200) }));
     }
 };
 

@@ -1,3 +1,5 @@
+const { t } = require('../i18n');
+
 // middlewares/authorizeModule.js
 
 const isAdminUser = (user) => Boolean(user?.is_admin || user?.isAdmin || user?.role === 'admin');
@@ -22,7 +24,7 @@ const checkPermission = (action = 'read') => {
             const user = req.user;
 
             if (!user) {
-                return res.status(401).json({ success: false, message: 'Unauthorized: User missing from request context.' });
+                return res.status(401).json({ success: false, message: t('Unauthorized: User missing from request context.') });
             }
 
             // 1. Admin Flag Check: admins bypass all granular checks
@@ -34,7 +36,7 @@ const checkPermission = (action = 'read') => {
             if (action === 'admin') {
                 return res.status(403).json({ 
                     success: false, 
-                    message: 'Forbidden: Admin privileges required to perform this action.' 
+                    message: t('Forbidden: Admin privileges required to perform this action.') 
                 });
             }
 
@@ -42,21 +44,21 @@ const checkPermission = (action = 'read') => {
             const tableName = (req.params.tableName || req.body.tableName || '').toLowerCase();
 
             if (!tableName) {
-                return res.status(400).json({ success: false, message: 'Bad Request: Module target name unresolved.' });
+                return res.status(400).json({ success: false, message: t('Bad Request: Module target name unresolved.') });
             }
 
             // 4. Check Granular Module Permissions (expected: ['users:read', 'invoices:delete', ...])
             if (!hasModulePermission(user, tableName, action)) {
                 return res.status(403).json({
                     success: false,
-                    message: `Forbidden: You lack '${action}' permission for the '${tableName}' module.`
+                    message: t('Forbidden: You lack \'{action}\' permission for the \'{tableName}\' module.', { action, tableName })
                 });
             }
 
             next();
         } catch (error) {
             console.error('Authorization Middleware Error:', error);
-            return res.status(500).json({ success: false, message: 'Internal Authorization Error' });
+            return res.status(500).json({ success: false, message: t('Internal Authorization Error') });
         }
     };
 };
@@ -68,7 +70,7 @@ const requireAdmin = (req, res, next) => {
     if (!isAdminUser(req.user)) {
         return res.status(403).json({ 
             success: false, 
-            message: 'Access denied: Admin privileges required.' 
+            message: t('Access denied: Admin privileges required.') 
         });
     }
     

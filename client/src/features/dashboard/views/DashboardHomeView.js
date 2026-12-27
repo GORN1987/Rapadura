@@ -13,10 +13,11 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import AddDashletModal from './AddDashletModal';
 import RecordListCard from '../../dynamic-modules/components/record-list/RecordListCard';
-import { getRecordPath } from '../../dynamic-modules/utils/fieldTypes';
+import { getBaseType, getListOptionLabel, getRecordPath } from '../../dynamic-modules/utils/fieldTypes';
 import { getLabelColumns } from '../../dynamic-modules/utils/relatedRecordLabels';
 import useIsMobile from '../../../hooks/useIsMobile';
 import api from '../../../api'; // Adjust path to your API utility
+import { fieldLabel, moduleLabel, t } from '../../../i18n';
 
 // Half-width toolbar buttons on phones; the text shrinks a little on the narrowest ones
 const TOOLBAR_BUTTON_SX = {
@@ -65,7 +66,11 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
     }, [allColumns, dashlet.selectedColumns, dashlet.excludedColumns]);
 
     // Phones show each record as a card, titled with the record's name even when that isn't a chosen column
-    const cardColumns = displayColumns.map(name => allColumns.find(c => c.name === name) || { name, label: name });
+    const cardColumns = displayColumns.map(name => allColumns.find(c => c.name === name) || { name, label: fieldLabel(dashlet.module, name) });
+    const formatCell = (name, value) => {
+        const column = allColumns.find((c) => c.name === name);
+        return column && value && getBaseType(column) === 'list' ? getListOptionLabel(column, value) : String(value ?? '-');
+    };
     const nameColumns = React.useMemo(() => getLabelColumns(allColumns), [allColumns]);
 
     return (
@@ -93,21 +98,21 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
                     <Box
                         className="drag-handle"
                         {...dragHandleProps}
-                        aria-label={dragHandleProps ? `Move ${dashlet.title}` : undefined}
+                        aria-label={dragHandleProps ? t('Move {title}', { title: t(dashlet.title) }) : undefined}
                         sx={{ cursor: 'grab', display: 'flex', color: 'text.secondary', p: dragHandleProps ? 1 : 0 }}
                     >
                         <DragIndicatorIcon />
                     </Box>
-                    <Typography fontWeight="700" variant="subtitle1" noWrap title={dashlet.title} sx={{ color: 'text.primary', minWidth: 0 }}>
-                        {dashlet.title}
+                    <Typography fontWeight="700" variant="subtitle1" noWrap title={t(dashlet.title)} sx={{ color: 'text.primary', minWidth: 0 }}>
+                        {t(dashlet.title)}
                     </Typography>
-                    <Chip label={dashlet.module} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem', display: { xs: 'none', sm: 'inline-flex' } }} />
+                    <Chip label={moduleLabel(dashlet.module)} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem', display: { xs: 'none', sm: 'inline-flex' } }} />
                 </Stack>
                 <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-                    <IconButton size={isMobile ? 'medium' : 'small'} color="primary" aria-label={`Edit ${dashlet.title}`} onClick={() => onEdit(dashlet)}>
+                    <IconButton size={isMobile ? 'medium' : 'small'} color="primary" aria-label={t('Edit {title}', { title: t(dashlet.title) })} onClick={() => onEdit(dashlet)}>
                         <EditIcon fontSize="small" />
                     </IconButton>
-                    <IconButton size={isMobile ? 'medium' : 'small'} color="error" aria-label={`Delete ${dashlet.title}`} onClick={() => onDelete(dashlet.id)}>
+                    <IconButton size={isMobile ? 'medium' : 'small'} color="error" aria-label={t('Delete {title}', { title: t(dashlet.title) })} onClick={() => onDelete(dashlet.id)}>
                         <DeleteIcon fontSize="small" />
                     </IconButton>
                 </Stack>
@@ -118,7 +123,7 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>
                 ) : records.length === 0 ? (
                     <Typography color="text.secondary" variant="body2" align="center" sx={{ py: 3 }}>
-                        No matching records.
+                        {t('No matching records.')}
                     </Typography>
                 ) : isMobile ? (
                     <Stack spacing={1}>
@@ -139,7 +144,7 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
                                 <TableRow>
                                     {displayColumns.map(col => (
                                         <TableCell key={col} sx={{ fontWeight: 700, fontSize: '0.75rem' }}>
-                                            {col.toUpperCase()}
+                                            {fieldLabel(dashlet.module, col).toUpperCase()}
                                         </TableCell>
                                     ))}
                                 </TableRow>
@@ -149,7 +154,7 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
                                     <TableRow key={row.id || idx} hover>
                                         {displayColumns.map(col => (
                                             <TableCell key={col} sx={{ fontSize: '0.8rem' }}>
-                                                {String(row[col] ?? '-')}
+                                                {formatCell(col, row[col])}
                                             </TableCell>
                                         ))}
                                     </TableRow>
@@ -310,7 +315,7 @@ export default function DashboardHomeView() {
                             sx={{ fontWeight: 700, bgcolor: 'background.paper' }}
                         >
                             {dashboards.map(d => (
-                                <MenuItem key={d.id} value={d.id}>{d.title}</MenuItem>
+                                <MenuItem key={d.id} value={d.id}>{t(d.title)}</MenuItem>
                             ))}
                         </Select>
                     </FormControl>
@@ -321,7 +326,7 @@ export default function DashboardHomeView() {
                         onClick={() => setIsCreateDashboardOpen(true)}
                         sx={TOOLBAR_BUTTON_SX}
                     >
-                        New Dashboard
+                        {t('New Dashboard')}
                     </Button>
                 </Stack>
 
@@ -331,7 +336,7 @@ export default function DashboardHomeView() {
                     onClick={handleOpenAddModal}
                     sx={{ ...TOOLBAR_BUTTON_SX, fontWeight: 600, bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' } }}
                 >
-                    Add Dashlet
+                    {t('Add Dashlet')}
                 </Button>
             </Box>
 
@@ -377,19 +382,19 @@ export default function DashboardHomeView() {
 
             {/* Create Dashboard Dialog */}
             <Dialog open={isCreateDashboardOpen} onClose={() => setIsCreateDashboardOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle>Create Dashboard</DialogTitle>
+                <DialogTitle>{t('Create Dashboard')}</DialogTitle>
                 <DialogContent>
                     <TextField
                         autoFocus
                         margin="dense"
-                        label="Dashboard Title"
+                        label={t('Dashboard Title')}
                         fullWidth
                         value={newDashboardTitle}
                         onChange={(e) => setNewDashboardTitle(e.target.value)}
                     />
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button onClick={() => setIsCreateDashboardOpen(false)}>Cancel</Button>
+                    <Button onClick={() => setIsCreateDashboardOpen(false)}>{t('Cancel')}</Button>
                     <Button 
                         variant="contained" 
                         onClick={() => {
@@ -399,7 +404,7 @@ export default function DashboardHomeView() {
                         }}
                         disabled={!newDashboardTitle}
                     >
-                        Create
+                        {t('Create')}
                     </Button>
                 </DialogActions>
             </Dialog>

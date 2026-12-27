@@ -1,6 +1,7 @@
 const { executeQuery } = require('../db');
 const { SYSTEM_FIELDS } = require('./systemFields');
 const { encryptSecret, decryptSecret } = require('./secretBox');
+const { t } = require('../i18n');
 
 /*
  * Mail accounts managed in the admin area (Email Settings):
@@ -37,33 +38,33 @@ const fail = (message, status) => { throw new EmailAccountError(message, status)
 
 const toId = (value) => {
     const id = Number(value);
-    if (!Number.isInteger(id) || id <= 0) fail('Invalid account id.');
+    if (!Number.isInteger(id) || id <= 0) fail(t('Invalid account id.'));
     return id;
 };
 
 const text = (value, label) => {
     const clean = String(value ?? '').trim();
-    if (clean.length > MAX_TEXT_LENGTH) fail(`${label} can't exceed ${MAX_TEXT_LENGTH} characters.`);
+    if (clean.length > MAX_TEXT_LENGTH) fail(t('{label} can\'t exceed {maxTextLength} characters.', { label, maxTextLength: MAX_TEXT_LENGTH }));
     return clean;
 };
 
 const host = (value, label) => {
     const clean = text(value, label);
-    if (!clean) fail(`Enter the ${label}.`);
-    if (!HOST_PATTERN.test(clean)) fail(`${label} must be a host name such as mail.example.com.`);
+    if (!clean) fail(t('Enter the {label}.', { label }));
+    if (!HOST_PATTERN.test(clean)) fail(t('{label} must be a host name such as mail.example.com.', { label }));
     return clean;
 };
 
 const port = (value, fallback, label) => {
     if (value === '' || value === null || value === undefined) return fallback;
     const num = Number(value);
-    if (!Number.isInteger(num) || num < 1 || num > 65535) fail(`${label} must be a number between 1 and 65535.`);
+    if (!Number.isInteger(num) || num < 1 || num > 65535) fail(t('{label} must be a number between 1 and 65535.', { label }));
     return num;
 };
 
 const email = (value, label) => {
     const clean = text(value, label);
-    if (clean && !EMAIL_PATTERN.test(clean)) fail(`${label} must be an email address.`);
+    if (clean && !EMAIL_PATTERN.test(clean)) fail(t('{label} must be an email address.', { label }));
     return clean;
 };
 
@@ -77,36 +78,36 @@ const secret = (value, storedEnc) => {
 const NORMALIZERS = {
     smtp: (input, stored) => {
         const security = String(input.security || 'starttls').toLowerCase();
-        if (!SMTP_SECURITY.includes(security)) fail('Choose SSL/TLS, STARTTLS or None as the SMTP security.');
-        const username = text(input.username, 'SMTP username');
+        if (!SMTP_SECURITY.includes(security)) fail(t('Choose SSL/TLS, STARTTLS or None as the SMTP security.'));
+        const username = text(input.username, t('SMTP username'));
         const config = {
-            fromName: text(input.fromName, 'From name'),
-            fromAddress: email(input.fromAddress, 'From address'),
-            host: host(input.host, 'SMTP server'),
-            port: port(input.port, security === 'ssl' ? 465 : 587, 'SMTP port'),
+            fromName: text(input.fromName, t('From name')),
+            fromAddress: email(input.fromAddress, t('From address')),
+            host: host(input.host, t('SMTP server')),
+            port: port(input.port, security === 'ssl' ? 465 : 587, t('SMTP port')),
             security,
             username,
             // Without a username the server is used without authentication
             passwordEnc: username ? secret(input.password, stored.passwordEnc) : null,
             allowSelfSigned: Boolean(input.allowSelfSigned)
         };
-        if (!config.fromAddress) fail('Enter the From address.');
-        if (username && !config.passwordEnc) fail('Enter the SMTP password.');
+        if (!config.fromAddress) fail(t('Enter the From address.'));
+        if (username && !config.passwordEnc) fail(t('Enter the SMTP password.'));
         return config;
     },
 
     exchange: (input, stored) => {
-        const tenantId = text(input.tenantId, 'Directory (tenant) ID');
-        const clientId = text(input.clientId, 'Application (client) ID');
-        if (!tenantId) fail('Enter the Directory (tenant) ID.');
-        if (!clientId) fail('Enter the Application (client) ID.');
-        if (!TENANT_PATTERN.test(tenantId)) fail('Directory (tenant) ID must be a GUID or a domain.');
-        if (!CLIENT_ID_PATTERN.test(clientId)) fail('Application (client) ID must be a GUID.');
+        const tenantId = text(input.tenantId, t('Directory (tenant) ID'));
+        const clientId = text(input.clientId, t('Application (client) ID'));
+        if (!tenantId) fail(t('Enter the Directory (tenant) ID.'));
+        if (!clientId) fail(t('Enter the Application (client) ID.'));
+        if (!TENANT_PATTERN.test(tenantId)) fail(t('Directory (tenant) ID must be a GUID or a domain.'));
+        if (!CLIENT_ID_PATTERN.test(clientId)) fail(t('Application (client) ID must be a GUID.'));
         // A sign-in belongs to the app registration it was made with
         const sameApp = tenantId === stored.tenantId && clientId === stored.clientId;
         const config = {
-            fromName: text(input.fromName, 'From name'),
-            fromAddress: email(input.fromAddress, 'From address'),
+            fromName: text(input.fromName, t('From name')),
+            fromAddress: email(input.fromAddress, t('From address')),
             tenantId,
             clientId,
             clientSecretEnc: secret(input.clientSecret, stored.clientSecretEnc),
@@ -114,21 +115,21 @@ const NORMALIZERS = {
             account: sameApp ? stored.account || '' : '',
             connectedAt: sameApp ? stored.connectedAt || null : null
         };
-        if (!config.clientSecretEnc) fail('Enter the client secret.');
+        if (!config.clientSecretEnc) fail(t('Enter the client secret.'));
         return config;
     },
 
     imap: (input, stored) => {
         const tls = input.tls === undefined ? true : Boolean(input.tls);
         const config = {
-            host: host(input.host, 'IMAP server'),
-            port: port(input.port, tls ? 993 : 143, 'IMAP port'),
+            host: host(input.host, t('IMAP server')),
+            port: port(input.port, tls ? 993 : 143, t('IMAP port')),
             tls,
-            username: text(input.username, 'IMAP username'),
+            username: text(input.username, t('IMAP username')),
             passwordEnc: secret(input.password, stored.passwordEnc)
         };
-        if (!config.username) fail('Enter the IMAP username.');
-        if (!config.passwordEnc) fail('Enter the IMAP password.');
+        if (!config.username) fail(t('Enter the IMAP username.'));
+        if (!config.passwordEnc) fail(t('Enter the IMAP password.'));
         return config;
     }
 };
@@ -189,7 +190,7 @@ class EmailAccountService {
 
     async getRow(id) {
         const rows = await executeQuery(`SELECT * FROM \`${ACCOUNTS_TABLE}\` WHERE id = ?`, [toId(id)]);
-        if (!rows.length) fail('Email account not found.', 404);
+        if (!rows.length) fail(t('Email account not found.'), 404);
         return rows[0];
     }
 
@@ -212,21 +213,29 @@ class EmailAccountService {
     async getForUse(direction, id) {
         if (id) {
             const row = await this.getRow(id);
-            if (row.direction !== direction) fail(`"${row.name}" is not an ${direction} account.`);
+            if (row.direction !== direction) {
+                fail(direction === 'inbound'
+                    ? t('"{name}" is not an inbound account.', { name: row.name })
+                    : t('"{name}" is not an outbound account.', { name: row.name }));
+            };
             return toUsable(row);
         }
         const rows = await executeQuery(
             `SELECT * FROM \`${ACCOUNTS_TABLE}\` WHERE direction = ? ORDER BY is_default DESC, id LIMIT 1`,
             [direction]
         );
-        if (!rows.length) fail(`No ${direction} email account is configured. Add one in Email Settings.`);
+        if (!rows.length) {
+            fail(direction === 'inbound'
+                ? t('No inbound email account is configured. Add one in Email Settings.')
+                : t('No outbound email account is configured. Add one in Email Settings.'));
+        }
         return toUsable(rows[0]);
     }
 
     // body: { direction, name, type, isDefault, settings: {...} }; resolves to the new id
     async create(input = {}) {
         const direction = String(input.direction || '').toLowerCase();
-        if (!DIRECTIONS[direction]) fail('Choose outbound or inbound.');
+        if (!DIRECTIONS[direction]) fail(t('Choose outbound or inbound.'));
         const { name, type, config } = this.normalize(direction, input, {});
 
         const result = await executeQuery(
@@ -256,11 +265,11 @@ class EmailAccountService {
     }
 
     normalize(direction, input, stored) {
-        const name = text(input.name, 'Account name');
-        if (!name) fail('Enter an account name.');
+        const name = text(input.name, t('Account name'));
+        if (!name) fail(t('Enter an account name.'));
         const type = String(input.type || '').toLowerCase();
         if (!DIRECTIONS[direction].includes(type)) {
-            fail(direction === 'outbound' ? 'Choose SMTP or Exchange as the connection.' : 'Inbound accounts must be IMAP.');
+            fail(direction === 'outbound' ? t('Choose SMTP or Exchange as the connection.') : t('Inbound accounts must be IMAP.'));
         }
         return { name, type, config: NORMALIZERS[type](input.settings || {}, stored) };
     }
@@ -288,7 +297,7 @@ class EmailAccountService {
     // Exchange sign-in results (see outboundEmailService)
     async updateExchangeConfig(id, changes) {
         const row = await this.getRow(id);
-        if (row.type !== 'exchange') fail(`"${row.name}" is not an Exchange account.`);
+        if (row.type !== 'exchange') fail(t('"{name}" is not an Exchange account.', { name: row.name }));
         const config = { ...parseConfig(row.config), ...changes };
         await executeQuery(`UPDATE \`${ACCOUNTS_TABLE}\` SET config = ? WHERE id = ?`, [JSON.stringify(config), row.id]);
     }

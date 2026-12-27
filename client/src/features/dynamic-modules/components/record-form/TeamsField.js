@@ -3,6 +3,7 @@ import { Autocomplete, Chip, TextField } from '@mui/material';
 import GroupsIcon from '@mui/icons-material/Groups';
 import { fetchTeamOptions } from '../../api/moduleRecordsApi';
 import { getFieldLabel } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 /**
  * Multi-select of the teams allowed to see a record. Leaving it empty assigns the Global team on save.
@@ -43,9 +44,9 @@ export default function TeamsField({ col, value, error, onChange, compact = fals
                 <TextField
                     {...params}
                     label={compact ? undefined : label}
-                    placeholder={selected.length ? '' : 'Global'}
+                    placeholder={selected.length ? '' : t('Global')}
                     error={Boolean(error)}
-                    helperText={error || (compact ? '' : 'Only members of these teams can see this record. Empty = Global.')}
+                    helperText={error || (compact ? '' : t('Only members of these teams can see this record. Empty = Global.'))}
                     slotProps={{
                         ...params.slotProps,
                         htmlInput: { ...params.slotProps.htmlInput, 'aria-label': label }

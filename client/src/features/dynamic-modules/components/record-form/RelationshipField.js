@@ -8,6 +8,7 @@ import RelationshipPickerModal from '../../../../components/ui/RelationshipPicke
 import useRelatedRecordLabel from '../../hooks/useRelatedRecordLabel';
 import { cacheRecordLabel } from '../../utils/relatedRecordLabels';
 import { formatTableName, getFieldLabel, isEmptyValue } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 const ACCENT = 'primary.main';
 
@@ -75,8 +76,8 @@ export default function RelationshipField({ col, value, error, onChange, compact
 
     const helperText = error
         || (compact ? '' : (!relatedTable
-            ? 'No related table is configured for this field.'
-            : col.description || `Click the box to pick a record from ${tableLabel}.`));
+            ? t('No related table is configured for this field.')
+            : col.description || t('Click the box to pick a record from {tableLabel}.', { tableLabel })));
 
     return (
         <Box sx={{ width: '100%' }}>
@@ -91,9 +92,9 @@ export default function RelationshipField({ col, value, error, onChange, compact
                 {relatedTable && (
                     <Chip
                         icon={<LinkIcon sx={{ fontSize: 16 }} />}
-                        label={`Linked to ${tableLabel}`}
+                        label={t('Linked to {tableLabel}', { tableLabel })}
                         size="small"
-                        sx={{ bgcolor: 'accent.soft', color: ACCENT, fontWeight: 600, textTransform: 'capitalize', '& .MuiChip-icon': { color: ACCENT } }}
+                        sx={{ bgcolor: 'accent.soft', color: ACCENT, fontWeight: 600, '& .MuiChip-icon': { color: ACCENT } }}
                     />
                 )}
             </Box>}
@@ -116,11 +117,11 @@ export default function RelationshipField({ col, value, error, onChange, compact
                 {hasValue ? (
                     <>
                         {/* The chosen record: clicking it opens the related record */}
-                        <Tooltip title={relatedTable ? `Open ${tableLabel} record` : ''}>
+                        <Tooltip title={relatedTable ? t('Open {tableLabel} record', { tableLabel }) : ''}>
                             <ButtonBase
                                 onClick={openRecord}
                                 disabled={!relatedTable}
-                                aria-label={`Open ${fieldLabel} record`}
+                                aria-label={t('Open {fieldLabel} record', { fieldLabel })}
                                 sx={{ ...boxButtonSx(compact), flex: 1, minWidth: 0 }}
                             >
                                 <LinkIcon sx={{ color: ACCENT }} />
@@ -130,11 +131,11 @@ export default function RelationshipField({ col, value, error, onChange, compact
                                         noWrap
                                         sx={{ fontWeight: 600, color: ACCENT, '.MuiButtonBase-root:hover &': { textDecoration: 'underline' } }}
                                     >
-                                        {recordLabel || `Record #${value}`}
+                                        {recordLabel || t('Record #{value}', { value })}
                                     </Typography>
                                     {!compact && (
                                         <Typography variant="caption" color="text.secondary">
-                                            ID #{value}
+                                            {t('ID #{value}', { value })}
                                         </Typography>
                                     )}
                                 </Box>
@@ -143,9 +144,9 @@ export default function RelationshipField({ col, value, error, onChange, compact
 
                         {/* The search button keeps opening the picker to change the record */}
                         {compact ? (
-                            <Tooltip title="Change linked record">
+                            <Tooltip title={t('Change linked record')}>
                                 <span>
-                                    <IconButton size="small" aria-label={`Change ${fieldLabel}`} onClick={openPicker} disabled={!relatedTable}>
+                                    <IconButton size="small" aria-label={t('Change {fieldLabel}', { fieldLabel })} onClick={openPicker} disabled={!relatedTable}>
                                         <SearchIcon fontSize="small" sx={{ color: ACCENT }} />
                                     </IconButton>
                                 </span>
@@ -154,10 +155,10 @@ export default function RelationshipField({ col, value, error, onChange, compact
                             <ButtonBase
                                 onClick={openPicker}
                                 disabled={!relatedTable}
-                                aria-label={`Change ${fieldLabel}`}
+                                aria-label={t('Change {fieldLabel}', { fieldLabel })}
                                 sx={{ ...actionPillSx, bgcolor: 'transparent', color: ACCENT, border: 1, borderColor: ACCENT, ml: 1 }}
                             >
-                                <SearchIcon sx={{ fontSize: 16 }} /> Change
+                                <SearchIcon sx={{ fontSize: 16 }} />{' '}{t('Change')}
                             </ButtonBase>
                         )}
                     </>
@@ -165,26 +166,26 @@ export default function RelationshipField({ col, value, error, onChange, compact
                     <ButtonBase
                         onClick={openPicker}
                         disabled={!relatedTable}
-                        aria-label={`Choose ${fieldLabel}`}
+                        aria-label={t('Choose {fieldLabel}', { fieldLabel })}
                         sx={{ ...boxButtonSx(compact), flex: 1 }}
                     >
                         <SearchIcon sx={{ color: ACCENT }} />
                         <Typography variant="body2" sx={{ flex: 1, color: 'text.secondary', textTransform: 'none' }}>
                             {relatedTable
-                                ? (compact ? 'Choose…' : `Click to choose a ${tableLabel} record`)
-                                : 'Picker unavailable'}
+                                ? (compact ? t('Choose…') : t('Click to choose a {tableLabel} record', { tableLabel }))
+                                : t('Picker unavailable')}
                         </Typography>
                         {relatedTable && !compact && (
                             <Box component="span" sx={actionPillSx}>
-                                <SearchIcon sx={{ fontSize: 16 }} /> Browse
+                                <SearchIcon sx={{ fontSize: 16 }} />{' '}{t('Browse')}
                             </Box>
                         )}
                     </ButtonBase>
                 )}
 
                 {hasValue && (
-                    <Tooltip title="Remove link">
-                        <IconButton size="small" aria-label={`Clear ${fieldLabel}`} onClick={handleClear} sx={{ mr: 1 }}>
+                    <Tooltip title={t('Remove link')}>
+                        <IconButton size="small" aria-label={t('Clear {fieldLabel}', { fieldLabel })} onClick={handleClear} sx={{ mr: 1 }}>
                             <CloseIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>

@@ -4,6 +4,7 @@ import {
 } from '@mui/material';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import { t } from '../../../../i18n';
 
 /**
  * "Columns" menu of a module list: tick the fields to show (shown ones first, in list order),
@@ -32,7 +33,7 @@ export default function ColumnPickerButton({ allColumns, visibleColumns, isCusto
             </MenuItem>
         );
         return isLastVisible(col) ? (
-            <Tooltip key={col.name} title="At least one column must stay visible" placement="left">
+            <Tooltip key={col.name} title={t('At least one column must stay visible')} placement="left">
                 <span>{item}</span>
             </Tooltip>
         ) : item;
@@ -49,7 +50,7 @@ export default function ColumnPickerButton({ allColumns, visibleColumns, isCusto
                 aria-expanded={Boolean(anchor)}
                 sx={{ textTransform: 'none', color: 'text.secondary', borderColor: 'divider' }}
             >
-                Columns{isCustomized ? ' (custom)' : ''}
+                {isCustomized ? t('Columns (custom)') : t('Columns')}
             </Button>
             <Menu
                 anchorEl={anchor}
@@ -61,7 +62,7 @@ export default function ColumnPickerButton({ allColumns, visibleColumns, isCusto
             >
                 <Box sx={{ px: 2, pt: 1, pb: 0.5 }}>
                     <Typography variant="caption" color="text.secondary">
-                        Tick the columns to show. Drag column headers to reorder.
+                        {t('Tick the columns to show. Drag column headers to reorder.')}
                     </Typography>
                 </Box>
                 {visibleColumns.map(renderItem)}
@@ -77,7 +78,7 @@ export default function ColumnPickerButton({ allColumns, visibleColumns, isCusto
                     }}
                 >
                     <ListItemIcon><RestartAltIcon fontSize="small" /></ListItemIcon>
-                    <ListItemText primary="Reset to layout default" />
+                    <ListItemText primary={t('Reset to layout default')} />
                 </MenuItem>
             </Menu>
         </>

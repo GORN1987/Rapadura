@@ -13,9 +13,10 @@ import HourglassTopIcon from '@mui/icons-material/HourglassTop';
 import WorkflowCanvas, { DRAG_TYPE, STAGE_HEIGHT, STAGE_WIDTH } from '../components/WorkflowCanvas';
 import NodeConfigPanel from '../components/NodeConfigPanel';
 import WorkflowQueueDialog from '../components/WorkflowQueueDialog';
-import { NODE_TYPES, PALETTE_GROUPS, humanize, newId, sizeOf } from '../utils/nodeTypes';
+import { NODE_TYPES, PALETTE_GROUPS, newId, sizeOf } from '../utils/nodeTypes';
 import { fetchWorkflow, fetchWorkflowMeta, fetchWorkflowQueue, saveWorkflow } from '../api/workflowsApi';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { fieldLabel, t } from '../../../i18n';
 
 const ZOOM_STEPS = [0.5, 0.67, 0.8, 1, 1.25, 1.5];
 
@@ -85,8 +86,7 @@ function Palette({ onAdd }) {
                 </Box>
             ))}
             <Typography variant="caption" color="text.secondary" component="div">
-                Drag a step onto the stage. Link steps by dragging from the dot on a step's right side to the next step.
-                Delete removes the selected step or arrow.
+                {t('Drag a step onto the stage. Link steps by dragging from the dot on a step\'s right side to the next step. Delete removes the selected step or arrow.')}
             </Typography>
         </Box>
     );
@@ -116,7 +116,7 @@ export default function WorkflowDesignerView() {
         (async () => {
             try {
                 const loaded = await fetchWorkflow(id);
-                if (!loaded) throw new Error('Workflow not found.');
+                if (!loaded) throw new Error(t('Workflow not found.'));
                 const moduleMeta = await fetchWorkflowMeta(loaded.module_name);
                 if (!active) return;
                 setWorkflow(loaded);
@@ -128,7 +128,7 @@ export default function WorkflowDesignerView() {
                     .then((items) => { if (active) setWaitingCount(items.filter((item) => item.status !== 'failed').length); })
                     .catch(() => {});
             } catch (err) {
-                if (active) setLoadError(err.response?.data?.message || err.message || 'Failed to load the workflow.');
+                if (active) setLoadError(err.response?.data?.message || err.message || t('Failed to load the workflow.'));
             }
         })();
         return () => { active = false; };
@@ -181,7 +181,7 @@ export default function WorkflowDesignerView() {
         const target = nodes.find((node) => node.id === to);
         if (!source || !target) return;
         if (!NODE_TYPES[target.type].inputs) {
-            dialogs.notify('A start event begins the workflow: arrows can\'t point to it.', 'warning');
+            dialogs.notify(t('A start event begins the workflow: arrows can\'t point to it.'), 'warning');
             return;
         }
         if (edges.some((edge) => edge.from === from && edge.to === to)) return;
@@ -222,7 +222,7 @@ export default function WorkflowDesignerView() {
 
     const handleSave = async () => {
         if (!workflow.name?.trim()) {
-            dialogs.alert({ title: 'Name the workflow', message: 'Enter a name before saving.', tone: 'warning' });
+            dialogs.alert({ title: t('Name the workflow'), message: t('Enter a name before saving.'), tone: 'warning' });
             return;
         }
         setSaving(true);
@@ -235,9 +235,9 @@ export default function WorkflowDesignerView() {
             });
             setProblems(result.problems);
             setDirty(false);
-            dialogs.notify(result.problems.length ? 'Workflow saved, with warnings.' : 'Workflow saved.', result.problems.length ? 'warning' : 'success');
+            dialogs.notify(result.problems.length ? t('Workflow saved, with warnings.') : t('Workflow saved.'), result.problems.length ? 'warning' : 'success');
         } catch (err) {
-            dialogs.alert({ title: "Couldn't save the workflow", message: err.response?.data?.message || 'Failed to save the workflow.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t save the workflow'), message: err.response?.data?.message || t('Failed to save the workflow.'), tone: 'error' });
         } finally {
             setSaving(false);
         }
@@ -245,9 +245,9 @@ export default function WorkflowDesignerView() {
 
     const handleBack = async () => {
         if (dirty && !(await dialogs.confirm({
-            title: 'Leave without saving?',
-            message: 'Your changes to this workflow will be lost.',
-            confirmText: 'Leave',
+            title: t('Leave without saving?'),
+            message: t('Your changes to this workflow will be lost.'),
+            confirmText: t('Leave'),
             tone: 'warning'
         }))) return;
         navigate('/admin/workflows');
@@ -276,12 +276,13 @@ export default function WorkflowDesignerView() {
         setTimeout(() => view.scrollTo({ left: Math.max(0, minX * nextZoom - 40), top: Math.max(0, minY * nextZoom - 40), behavior: 'smooth' }), 0);
     };
 
-    const fieldLabel = useCallback((name) => humanize(name), []);
+    const moduleTable = meta?.module?.tableName;
+    const nodeFieldLabel = useCallback((name) => fieldLabel(moduleTable, name), [moduleTable]);
 
     if (loadError) {
         return (
             <Box sx={{ p: 3 }}>
-                <Alert severity="error" action={<Button color="inherit" onClick={() => navigate('/admin/workflows')}>Back</Button>}>{loadError}</Alert>
+                <Alert severity="error" action={<Button color="inherit" onClick={() => navigate('/admin/workflows')}>{t('Back')}</Button>}>{loadError}</Alert>
             </Box>
         );
     }
@@ -294,32 +295,32 @@ export default function WorkflowDesignerView() {
         <Box sx={{ display: 'flex', flexDirection: 'column', height: { xs: 'calc(100vh - 90px)', sm: 'calc(100vh - 110px)' }, minHeight: 520 }}>
             {/* Header: name, module, enabled, save */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5, flexWrap: 'wrap' }}>
-                <Tooltip title="Back to workflows">
+                <Tooltip title={t('Back to workflows')}>
                     <IconButton onClick={handleBack}><ArrowBackIcon /></IconButton>
                 </Tooltip>
                 <TextField
                     size="small"
-                    label="Workflow name"
+                    label={t('Workflow name')}
                     value={workflow.name}
                     onChange={(e) => updateWorkflow({ name: e.target.value })}
                     sx={{ minWidth: 240 }}
                 />
                 <TextField
                     size="small"
-                    label="Description"
+                    label={t('Description')}
                     value={workflow.description || ''}
                     onChange={(e) => updateWorkflow({ description: e.target.value })}
                     sx={{ flex: 1, minWidth: 200 }}
                 />
-                <Chip label={`Module: ${meta.module.displayName}`} variant="outlined" />
-                <Tooltip title="Records waiting on a timer or an AI job of this workflow">
+                <Chip label={t('Module: {displayName}', { displayName: meta.module.displayName })} variant="outlined" />
+                <Tooltip title={t('Records waiting on a timer or an AI job of this workflow')}>
                     <Button variant="outlined" startIcon={<HourglassTopIcon />} onClick={() => setQueueOpen(true)} sx={{ textTransform: 'none' }}>
-                        Waiting{waitingCount ? ` (${waitingCount})` : ''}
+                        {waitingCount ? t('Waiting ({waitingCount})', { waitingCount }) : t('Waiting')}
                     </Button>
                 </Tooltip>
                 <FormControlLabel
                     control={<Switch checked={Boolean(workflow.enabled)} onChange={(e) => updateWorkflow({ enabled: e.target.checked })} />}
-                    label="Enabled"
+                    label={t('Enabled')}
                 />
                 <Button
                     variant="contained"
@@ -327,7 +328,7 @@ export default function WorkflowDesignerView() {
                     onClick={handleSave}
                     disabled={saving}
                 >
-                    {dirty ? 'Save*' : 'Save'}
+                    {dirty ? t('Save*') : t('Save')}
                 </Button>
             </Box>
 
@@ -349,7 +350,7 @@ export default function WorkflowDesignerView() {
                         edges={edges}
                         zoom={zoom}
                         selected={selected}
-                        fieldLabel={fieldLabel}
+                        fieldLabel={nodeFieldLabel}
                         onSelect={setSelected}
                         onMoveNode={moveNode}
                         onAddNode={addNode}
@@ -361,11 +362,11 @@ export default function WorkflowDesignerView() {
                         elevation={3}
                         sx={{ position: 'absolute', left: 12, bottom: 12, display: 'flex', alignItems: 'center', borderRadius: 2, zIndex: 5 }}
                     >
-                        <Tooltip title="Zoom out"><span><IconButton size="small" onClick={() => zoomBy(-1)} disabled={zoom <= ZOOM_STEPS[0]}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
+                        <Tooltip title={t('Zoom out')}><span><IconButton size="small" onClick={() => zoomBy(-1)} disabled={zoom <= ZOOM_STEPS[0]}><ZoomOutIcon fontSize="small" /></IconButton></span></Tooltip>
                         <Button size="small" onClick={() => setZoom(1)} sx={{ minWidth: 52, textTransform: 'none' }}>{Math.round(zoom * 100)}%</Button>
-                        <Tooltip title="Zoom in"><span><IconButton size="small" onClick={() => zoomBy(1)} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}><ZoomInIcon fontSize="small" /></IconButton></span></Tooltip>
+                        <Tooltip title={t('Zoom in')}><span><IconButton size="small" onClick={() => zoomBy(1)} disabled={zoom >= ZOOM_STEPS[ZOOM_STEPS.length - 1]}><ZoomInIcon fontSize="small" /></IconButton></span></Tooltip>
                         <Divider orientation="vertical" flexItem />
-                        <Tooltip title="Show all steps"><IconButton size="small" onClick={fitToView}><CenterFocusStrongIcon fontSize="small" /></IconButton></Tooltip>
+                        <Tooltip title={t('Show all steps')}><IconButton size="small" onClick={fitToView}><CenterFocusStrongIcon fontSize="small" /></IconButton></Tooltip>
                     </Paper>
                 </Box>
                 <Box sx={{ width: 340, flexShrink: 0, borderLeft: '1px solid', borderColor: 'divider', overflowY: 'auto' }}>

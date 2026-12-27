@@ -17,17 +17,18 @@ import {
 } from '../api/emailLogsApi';
 import { formatDateTime } from '../../dynamic-modules/utils/fieldTypes';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { t } from '../../../i18n';
 
 const LEVELS = [
-    { value: 'error', label: 'Error', color: 'error' },
-    { value: 'warning', label: 'Warning', color: 'warning' },
-    { value: 'info', label: 'Info', color: 'info' }
+    { value: 'error', get label() { return t('Error'); }, get plural() { return t('Errors'); }, color: 'error' },
+    { value: 'warning', get label() { return t('Warning'); }, get plural() { return t('Warnings'); }, color: 'warning' },
+    { value: 'info', get label() { return t('Info'); }, get plural() { return t('Info'); }, color: 'info' }
 ];
 const CATEGORIES = [
-    { value: 'outbound', label: 'Outbound (sending)' },
-    { value: 'exchange', label: 'Exchange (sign-in / tokens)' },
-    { value: 'inbound', label: 'Inbound (IMAP sync)' },
-    { value: 'notification', label: 'Notifications' }
+    { value: 'outbound', get label() { return t('Outbound (sending)'); } },
+    { value: 'exchange', get label() { return t('Exchange (sign-in / tokens)'); } },
+    { value: 'inbound', get label() { return t('Inbound (IMAP sync)'); } },
+    { value: 'notification', get label() { return t('Notifications'); } }
 ];
 const CHECK_SEVERITY = { error: 'error', warning: 'warning', info: 'info', ok: 'success' };
 const EMPTY_FILTERS = { level: '', category: '', search: '', from: '', to: '' };
@@ -52,19 +53,19 @@ function DiagnosticsPanel({ checks, loading, onRun }) {
         <Paper sx={{ p: 2, mb: 3 }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 2, flexWrap: 'wrap' }}>
                 <Box>
-                    <Typography variant="h6" fontWeight="700">Diagnostics</Typography>
+                    <Typography variant="h6" fontWeight="700">{t('Diagnostics')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        {loading ? 'Checking the email setup…' : problems
-                            ? `${problems} problem(s) can keep email from being sent or synced.`
-                            : 'No problem found in the email setup.'}
+                        {loading ? t('Checking the email setup…') : problems
+                            ? t('{problems} problem(s) can keep email from being sent or synced.', { problems })
+                            : t('No problem found in the email setup.')}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button startIcon={<RefreshIcon />} onClick={() => onRun(false)} disabled={loading}>Check Again</Button>
-                    <Tooltip title="Also connects to every outbound account (SMTP login / Microsoft token). No email is sent.">
+                    <Button startIcon={<RefreshIcon />} onClick={() => onRun(false)} disabled={loading}>{t('Check Again')}</Button>
+                    <Tooltip title={t('Also connects to every outbound account (SMTP login / Microsoft token). No email is sent.')}>
                         <span>
                             <Button variant="outlined" startIcon={loading ? <CircularProgress size={16} /> : <NetworkCheckIcon />} onClick={() => onRun(true)} disabled={loading}>
-                                Test Connections
+                                {t('Test Connections')}
                             </Button>
                         </span>
                     </Tooltip>
@@ -78,7 +79,7 @@ function DiagnosticsPanel({ checks, loading, onRun }) {
                             {item.title}
                         </AlertTitle>
                         {item.detail && <Typography variant="body2">{item.detail}</Typography>}
-                        {item.fix && <Typography variant="body2" sx={{ mt: 0.5 }}><strong>Fix:</strong> {item.fix}</Typography>}
+                        {item.fix && <Typography variant="body2" sx={{ mt: 0.5 }}><strong>{t('Fix:')}</strong> {item.fix}</Typography>}
                     </Alert>
                 ))}
             </Box>
@@ -92,33 +93,33 @@ function SummaryPanel({ summary, onPickError }) {
     const total = (level) => summary.counts.filter((row) => row.level === level).reduce((sum, row) => sum + Number(row.count), 0);
     return (
         <Paper sx={{ p: 2, mb: 3 }}>
-            <Typography variant="h6" fontWeight="700" sx={{ mb: 1 }}>Last {summary.days} days</Typography>
+            <Typography variant="h6" fontWeight="700" sx={{ mb: 1 }}>{t('Last {days} days', { days: summary.days })}</Typography>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
                 {LEVELS.map((level) => (
-                    <Chip key={level.value} color={level.color} variant="outlined" label={`${level.label}s: ${total(level.value)}`} />
+                    <Chip key={level.value} color={level.color} variant="outlined" label={`${level.plural}: ${total(level.value)}`} />
                 ))}
                 {CATEGORIES.map((category) => {
                     const errors = summary.counts.filter((row) => row.category === category.value && row.level === 'error')
                         .reduce((sum, row) => sum + Number(row.count), 0);
-                    return errors ? <Chip key={category.value} size="small" label={`${categoryLabel(category.value)} errors: ${errors}`} /> : null;
+                    return errors ? <Chip key={category.value} size="small" label={t('{value} errors: {errors}', { value: categoryLabel(category.value), errors })} /> : null;
                 })}
             </Box>
             {summary.topErrors.length > 0 && (
                 <>
-                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Most frequent errors</Typography>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('Most frequent errors')}</Typography>
                     <Box sx={{ overflowX: 'auto' }}>
                     <Table size="small">
                         <TableHead>
                             <TableRow>
-                                <TableCell>Error</TableCell>
-                                <TableCell>Category</TableCell>
-                                <TableCell align="right">Count</TableCell>
-                                <TableCell>Last Seen</TableCell>
+                                <TableCell>{t('Error')}</TableCell>
+                                <TableCell>{t('Category')}</TableCell>
+                                <TableCell align="right">{t('Count')}</TableCell>
+                                <TableCell>{t('Last Seen')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
                             {summary.topErrors.map((row) => (
-                                <TableRow key={`${row.category}-${row.action}-${row.message}`} hover sx={{ cursor: 'pointer' }} onClick={() => onPickError(row)} title="Show these entries">
+                                <TableRow key={`${row.category}-${row.action}-${row.message}`} hover sx={{ cursor: 'pointer' }} onClick={() => onPickError(row)} title={t('Show these entries')}>
                                     <TableCell sx={{ maxWidth: 520 }}>{row.message}</TableCell>
                                     <TableCell>{categoryLabel(row.category)} · {row.action}</TableCell>
                                     <TableCell align="right">{row.count}</TableCell>
@@ -141,7 +142,7 @@ function LogSettingsPanel({ onCleared }) {
     const dialogs = useDialogs();
 
     useEffect(() => {
-        fetchEmailLogSettings().then(setSettings).catch((err) => setStatus({ severity: 'error', text: errorMessage(err, 'Failed to load the log settings.') }));
+        fetchEmailLogSettings().then(setSettings).catch((err) => setStatus({ severity: 'error', text: errorMessage(err, t('Failed to load the log settings.')) }));
     }, []);
 
     const handleSave = async () => {
@@ -149,9 +150,9 @@ function LogSettingsPanel({ onCleared }) {
         setStatus(null);
         try {
             await saveEmailLogSettings(settings);
-            setStatus({ severity: 'success', text: 'Log settings saved.' });
+            setStatus({ severity: 'success', text: t('Log settings saved.') });
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Failed to save the log settings.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Failed to save the log settings.')) });
         } finally {
             setBusy(false);
         }
@@ -159,19 +160,19 @@ function LogSettingsPanel({ onCleared }) {
 
     const handleClear = async () => {
         const confirmed = await dialogs.confirm({
-            title: 'Clear the email log?',
-            message: 'Every log entry will be deleted. Diagnostics are not affected.',
-            confirmText: 'Clear Log',
+            title: t('Clear the email log?'),
+            message: t('Every log entry will be deleted. Diagnostics are not affected.'),
+            confirmText: t('Clear Log'),
             tone: 'danger'
         });
         if (!confirmed) return;
         setBusy(true);
         try {
             await clearEmailLogs();
-            setStatus({ severity: 'info', text: 'Email log cleared.' });
+            setStatus({ severity: 'info', text: t('Email log cleared.') });
             onCleared();
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Failed to clear the log.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Failed to clear the log.')) });
         } finally {
             setBusy(false);
         }
@@ -182,10 +183,10 @@ function LogSettingsPanel({ onCleared }) {
             <AccordionSummary expandIcon={<ExpandMoreIcon />}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     <SettingsIcon fontSize="small" />
-                    <Typography fontWeight="600">Log Settings</Typography>
+                    <Typography fontWeight="600">{t('Log Settings')}</Typography>
                     {settings && (
                         <Typography variant="body2" color="text.secondary">
-                            · {settings.enabled ? `logging ${settings.minLevel === 'info' ? 'everything' : `${settings.minLevel}s and above`}, kept ${settings.retentionDays} days` : 'logging is off'}
+                            · {settings.enabled ? settings.minLevel === 'info' ? t('logging everything, kept {retentionDays} days', { retentionDays: settings.retentionDays }) : t('logging level "{level}" and above, kept {retentionDays} days', { level: LEVELS.find((level) => level.value === settings.minLevel)?.label, retentionDays: settings.retentionDays }) : t('logging is off')}
                         </Typography>
                     )}
                 </Box>
@@ -196,7 +197,7 @@ function LogSettingsPanel({ onCleared }) {
                         <Grid size={{ xs: 12, sm: 4 }}>
                             <FormControlLabel
                                 control={<Switch checked={settings.enabled} onChange={(e) => setSettings({ ...settings, enabled: e.target.checked })} />}
-                                label="Log email activity"
+                                label={t('Log email activity')}
                             />
                         </Grid>
                         <Grid size={{ xs: 12, sm: 4 }}>
@@ -204,14 +205,14 @@ function LogSettingsPanel({ onCleared }) {
                                 select
                                 fullWidth
                                 size="small"
-                                label="Record"
+                                label={t('Record')}
                                 value={settings.minLevel}
                                 onChange={(e) => setSettings({ ...settings, minLevel: e.target.value })}
-                                helperText="Info also records every email sent and every sync."
+                                helperText={t('Info also records every email sent and every sync.')}
                             >
-                                <MenuItem value="info">Everything (info, warnings, errors)</MenuItem>
-                                <MenuItem value="warning">Warnings and errors</MenuItem>
-                                <MenuItem value="error">Errors only</MenuItem>
+                                <MenuItem value="info">{t('Everything (info, warnings, errors)')}</MenuItem>
+                                <MenuItem value="warning">{t('Warnings and errors')}</MenuItem>
+                                <MenuItem value="error">{t('Errors only')}</MenuItem>
                             </TextField>
                         </Grid>
                         <Grid size={{ xs: 12, sm: 4 }}>
@@ -219,15 +220,15 @@ function LogSettingsPanel({ onCleared }) {
                                 fullWidth
                                 size="small"
                                 type="number"
-                                label="Keep entries (days)"
+                                label={t('Keep entries (days)')}
                                 value={settings.retentionDays}
                                 onChange={(e) => setSettings({ ...settings, retentionDays: e.target.value })}
-                                helperText="Older entries are deleted automatically."
+                                helperText={t('Older entries are deleted automatically.')}
                             />
                         </Grid>
                         <Grid size={12} sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                            <Button color="error" startIcon={<DeleteSweepIcon />} onClick={handleClear} disabled={busy}>Clear Log</Button>
-                            <Button variant="contained" onClick={handleSave} disabled={busy}>Save Settings</Button>
+                            <Button color="error" startIcon={<DeleteSweepIcon />} onClick={handleClear} disabled={busy}>{t('Clear Log')}</Button>
+                            <Button variant="contained" onClick={handleSave} disabled={busy}>{t('Save Settings')}</Button>
                         </Grid>
                     </Grid>
                 )}
@@ -250,12 +251,12 @@ function LogDetailsDialog({ entry, onClose }) {
                 {entry && (
                     <>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                            {formatDateTime(entry.createdAt)}{entry.accountName ? ` · Account: ${entry.accountName}` : entry.accountId ? ` · Account #${entry.accountId} (deleted)` : ''}
+                            {formatDateTime(entry.createdAt)}{entry.accountName ? t(' · Account: {accountName}', { accountName: entry.accountName }) : entry.accountId ? t(' · Account #{accountId} (deleted)', { accountId: entry.accountId }) : ''}
                         </Typography>
                         <Typography sx={{ mb: 2, fontWeight: 600 }}>{entry.message}</Typography>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Typography variant="subtitle2">Details</Typography>
-                            <Tooltip title="Copy details">
+                            <Typography variant="subtitle2">{t('Details')}</Typography>
+                            <Tooltip title={t('Copy details')}>
                                 <IconButton size="small" onClick={() => navigator.clipboard?.writeText(`${entry.message}\n${json}`)}>
                                     <ContentCopyIcon fontSize="small" />
                                 </IconButton>
@@ -271,7 +272,7 @@ function LogDetailsDialog({ entry, onClose }) {
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Close</Button>
+                <Button onClick={onClose}>{t('Close')}</Button>
             </DialogActions>
         </Dialog>
     );
@@ -297,7 +298,7 @@ export default function EmailLogsView() {
         try {
             setChecks(await runEmailDiagnostics(live));
         } catch (err) {
-            setChecks([{ severity: 'error', area: 'Diagnostics', title: errorMessage(err, 'Failed to run the diagnostics.') }]);
+            setChecks([{ severity: 'error', area: 'Diagnostics', title: errorMessage(err, t('Failed to run the diagnostics.')) }]);
         } finally {
             setChecking(false);
         }
@@ -320,7 +321,7 @@ export default function EmailLogsView() {
             setTotal(result.total);
             setSummary(overview);
         } catch (err) {
-            setError(errorMessage(err, 'Failed to load the email log.'));
+            setError(errorMessage(err, t('Failed to load the email log.')));
         } finally {
             setLoading(false);
         }
@@ -347,12 +348,12 @@ export default function EmailLogsView() {
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
                 <Box>
-                    <Typography variant="h5" fontWeight="700">Email Logs</Typography>
+                    <Typography variant="h5" fontWeight="700">{t('Email Logs')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        What happens around email (sending, Microsoft sign-ins, inbox syncs, notifications), to find out why mail isn't sent or received.
+                        {t('What happens around email (sending, Microsoft sign-ins, inbox syncs, notifications), to find out why mail isn\'t sent or received.')}
                     </Typography>
                 </Box>
-                <Button component={RouterLink} to="/admin/settings" variant="outlined">Email Settings</Button>
+                <Button component={RouterLink} to="/admin/settings" variant="outlined">{t('Email Settings')}</Button>
             </Box>
 
             <DiagnosticsPanel checks={checks} loading={checking} onRun={handleRunChecks} />
@@ -362,14 +363,14 @@ export default function EmailLogsView() {
             <Paper sx={{ p: 2, mb: 2 }}>
                 <Grid container spacing={1.5} alignItems="center">
                     <Grid size={{ xs: 6, md: 2 }}>
-                        <TextField select fullWidth size="small" label="Level" value={filterInputs.level} onChange={setInput('level')}>
-                            <MenuItem value="">All</MenuItem>
+                        <TextField select fullWidth size="small" label={t('Level')} value={filterInputs.level} onChange={setInput('level')}>
+                            <MenuItem value="">{t('All')}</MenuItem>
                             {LEVELS.map((level) => <MenuItem key={level.value} value={level.value}>{level.label}</MenuItem>)}
                         </TextField>
                     </Grid>
                     <Grid size={{ xs: 6, md: 2 }}>
-                        <TextField select fullWidth size="small" label="Category" value={filterInputs.category} onChange={setInput('category')}>
-                            <MenuItem value="">All</MenuItem>
+                        <TextField select fullWidth size="small" label={t('Category')} value={filterInputs.category} onChange={setInput('category')}>
+                            <MenuItem value="">{t('All')}</MenuItem>
                             {CATEGORIES.map((category) => <MenuItem key={category.value} value={category.value}>{category.label}</MenuItem>)}
                         </TextField>
                     </Grid>
@@ -377,26 +378,26 @@ export default function EmailLogsView() {
                         <TextField
                             fullWidth
                             size="small"
-                            label="Search"
-                            placeholder="Message, address, error code…"
+                            label={t('Search')}
+                            placeholder={t('Message, address, error code…')}
                             value={filterInputs.search}
                             onChange={setInput('search')}
                             onKeyDown={(e) => { if (e.key === 'Enter') applyFilters(filterInputs); }}
                         />
                     </Grid>
                     <Grid size={{ xs: 6, md: 2 }}>
-                        <TextField fullWidth size="small" type="datetime-local" label="From" value={filterInputs.from} onChange={setInput('from')} slotProps={{ inputLabel: { shrink: true } }} />
+                        <TextField fullWidth size="small" type="datetime-local" label={t('From')} value={filterInputs.from} onChange={setInput('from')} slotProps={{ inputLabel: { shrink: true } }} />
                     </Grid>
                     <Grid size={{ xs: 6, md: 2 }}>
-                        <TextField fullWidth size="small" type="datetime-local" label="To" value={filterInputs.to} onChange={setInput('to')} slotProps={{ inputLabel: { shrink: true } }} />
+                        <TextField fullWidth size="small" type="datetime-local" label={t('To')} value={filterInputs.to} onChange={setInput('to')} slotProps={{ inputLabel: { shrink: true } }} />
                     </Grid>
                     <Grid size={{ xs: 12, md: 1 }} sx={{ display: 'flex', gap: 0.5 }}>
-                        <Button variant="contained" onClick={() => applyFilters(filterInputs)}>Apply</Button>
+                        <Button variant="contained" onClick={() => applyFilters(filterInputs)}>{t('Apply')}</Button>
                     </Grid>
                 </Grid>
                 <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 1 }}>
-                    <Button size="small" onClick={() => applyFilters(EMPTY_FILTERS)}>Clear Filters</Button>
-                    <Button size="small" startIcon={<RefreshIcon />} onClick={loadLogs}>Refresh</Button>
+                    <Button size="small" onClick={() => applyFilters(EMPTY_FILTERS)}>{t('Clear Filters')}</Button>
+                    <Button size="small" startIcon={<RefreshIcon />} onClick={loadLogs}>{t('Refresh')}</Button>
                 </Box>
             </Paper>
 
@@ -406,18 +407,18 @@ export default function EmailLogsView() {
                 <Table size="small">
                     <TableHead>
                         <TableRow sx={{ bgcolor: 'surface.subtle' }}>
-                            <TableCell><strong>Time</strong></TableCell>
-                            <TableCell><strong>Level</strong></TableCell>
-                            <TableCell><strong>Category</strong></TableCell>
-                            <TableCell><strong>Message</strong></TableCell>
-                            <TableCell><strong>Account</strong></TableCell>
+                            <TableCell><strong>{t('Time')}</strong></TableCell>
+                            <TableCell><strong>{t('Level')}</strong></TableCell>
+                            <TableCell><strong>{t('Category')}</strong></TableCell>
+                            <TableCell><strong>{t('Message')}</strong></TableCell>
+                            <TableCell><strong>{t('Account')}</strong></TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {logs.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={5} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                    {loading ? <CircularProgress size={24} /> : 'No log entries match.'}
+                                    {loading ? <CircularProgress size={24} /> : t('No log entries match.')}
                                 </TableCell>
                             </TableRow>
                         ) : logs.map((entry) => (

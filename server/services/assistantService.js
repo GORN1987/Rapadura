@@ -5,6 +5,7 @@ const aiSettingsService = require('./aiSettingsService');
 const ollamaService = require('./ollamaService');
 const { createModuleMcpServer } = require('../mcp/moduleMcpServer');
 const { createApiClient } = require('../mcp/apiClient');
+const { t } = require('../i18n');
 
 /*
  * The assistant: a chat agent that does what the signed-in user asks, through the Ollama model of the
@@ -83,7 +84,7 @@ const toOllamaTool = (tool) => {
 // "name = Ann, company = Acme"
 const describeData = (data) => Object.entries(data || {})
     .map(([key, value]) => `${key} = ${typeof value === 'object' ? JSON.stringify(value) : value}`)
-    .join(', ') || 'no values';
+    .join(', ') || t('no values');
 
 class AssistantService {
     constructor() {
@@ -203,18 +204,18 @@ class AssistantService {
         const mod = (table) => moduleNames.get(table) || table;
         const a = args || {};
         switch (name) {
-            case 'list_modules': return 'Looking at the modules';
-            case 'describe_module': return `Reading the fields of ${mod(a.module)}`;
-            case 'search_records': return `Searching ${mod(a.module)}${a.filters?.length ? ` (${a.filters.map((f) => `${f.field} ${f.operator || '='} ${JSON.stringify(f.value)}`).join(', ')})` : ''}`;
-            case 'get_record': return `Opening ${mod(a.module)} #${a.id}`;
-            case 'list_linked_records': return `Looking at the records linked to ${mod(a.module)} #${a.id}`;
-            case 'get_record_audit': return `Reading the history of ${mod(a.module)} #${a.id}`;
-            case 'create_record': return `Create a record in ${mod(a.module)}: ${describeData(a.data)}`;
-            case 'update_record': return `Update ${mod(a.module)} #${a.id}: ${describeData(a.data)}`;
-            case 'delete_record': return `Delete ${mod(a.module)} #${a.id}`;
-            case 'link_records': return `Link ${mod(a.module)} #${a.id} to record #${a.targetId}`;
-            case 'unlink_records': return `Unlink record #${a.targetId} from ${mod(a.module)} #${a.id}`;
-            case NAV_TOOL: return a.page === 'module' ? `Opening ${mod(a.module)}${a.id ? ` #${a.id}` : ''}` : `Opening the ${a.page} page`;
+            case 'list_modules': return t('Looking at the modules');
+            case 'describe_module': return t('Reading the fields of {module}', { module: mod(a.module) });
+            case 'search_records': return a.filters?.length ? t('Searching {module} ({filters})', { module: mod(a.module), filters: a.filters.map((f) => `${f.field} ${f.operator || '='} ${JSON.stringify(f.value)}`).join(', ') }) : t('Searching {module}', { module: mod(a.module) });
+            case 'get_record': return t('Opening {module} #{id}', { module: mod(a.module), id: a.id });
+            case 'list_linked_records': return t('Looking at the records linked to {module} #{id}', { module: mod(a.module), id: a.id });
+            case 'get_record_audit': return t('Reading the history of {module} #{id}', { module: mod(a.module), id: a.id });
+            case 'create_record': return t('Create a record in {module}: {data}', { module: mod(a.module), data: describeData(a.data) });
+            case 'update_record': return t('Update {module} #{id}: {data}', { module: mod(a.module), id: a.id, data: describeData(a.data) });
+            case 'delete_record': return t('Delete {module} #{id}', { module: mod(a.module), id: a.id });
+            case 'link_records': return t('Link {module} #{id} to record #{targetId}', { module: mod(a.module), id: a.id, targetId: a.targetId });
+            case 'unlink_records': return t('Unlink record #{targetId} from {module} #{id}', { targetId: a.targetId, module: mod(a.module), id: a.id });
+            case NAV_TOOL: return a.page === 'module' ? a.id ? t('Opening {module} #{id}', { module: mod(a.module), id: a.id }) : t('Opening {module}', { module: mod(a.module) }) : t('Opening the {page} page', { page: a.page });
             default: return `${name} ${JSON.stringify(a)}`;
         }
     }
@@ -273,16 +274,16 @@ class AssistantService {
      */
     async runTurn({ user, token, apiBaseUrl, input, emit = () => {}, signal }) {
         const settings = await aiSettingsService.getSettings();
-        if (!settings.configured) fail('The assistant is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.', 409);
-        if (!settings.agentEnabled) fail('The assistant is turned off.', 409);
+        if (!settings.configured) fail(t('The assistant is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.'), 409);
+        if (!settings.agentEnabled) fail(t('The assistant is turned off.'), 409);
         const model = settings.agentModel || settings.model;
 
         const capabilities = await this.getCapabilities(settings.ollamaUrl, model);
         if (capabilities.length && !capabilities.includes('tools')) {
-            fail(`The model ${model} can't call tools, so it can't act in the app. An admin can choose another model for the assistant in Admin → AI Search Settings.`, 409);
+            fail(t('The model {model} can\'t call tools, so it can\'t act in the app. An admin can choose another model for the assistant in Admin → AI Search Settings.', { model }), 409);
         }
 
-        if (this.busyUsers.has(user.id)) fail('The assistant is still working on your previous request.', 409);
+        if (this.busyUsers.has(user.id)) fail(t('The assistant is still working on your previous request.'), 409);
         this.busyUsers.add(user.id);
         const toolset = await this.openToolset(this.createApi(apiBaseUrl, token)).catch((err) => {
             this.busyUsers.delete(user.id);
@@ -312,7 +313,7 @@ class AssistantService {
                     const result = await this.runTool(toolset, call, moduleNames);
                     if (result.action) emit({ type: 'action', action: result.action });
                     messages.push({ role: 'tool', tool_name: name, content: result.content });
-                    if (signal?.aborted) fail('Cancelled.', 499);
+                    if (signal?.aborted) fail(t('Cancelled.'), 499);
                 }
                 return null;
             };
@@ -331,14 +332,14 @@ class AssistantService {
                             content: 'The user did not confirm this change: it was NOT done. Do not retry it unless the user asks again.'
                         });
                     }
-                    if (!text) emit({ type: 'action', action: { kind: 'declined', text: 'Cancelled' } });
+                    if (!text) emit({ type: 'action', action: { kind: 'declined', text: t('Cancelled') } });
                 }
             } else if (decision && !text) {
-                fail('There is nothing waiting for confirmation.', 409);
+                fail(t('There is nothing waiting for confirmation.'), 409);
             }
 
             if (text) messages.push({ role: 'user', content: truncate(text, MAX_MESSAGE_CHARS) });
-            if (!messages.length || messages[messages.length - 1].role === 'assistant') fail('Write a request.');
+            if (!messages.length || messages[messages.length - 1].role === 'assistant') fail(t('Write a request.'));
 
             const system = {
                 role: 'system',
@@ -352,7 +353,7 @@ class AssistantService {
             const tools = [...toolset.tools.map(toOllamaTool), NAV_TOOL_DEFINITION];
 
             for (let step = 0; step < MAX_STEPS; step += 1) {
-                emit({ type: 'status', text: step === 0 ? 'Thinking…' : 'Reading the results…' });
+                emit({ type: 'status', text: step === 0 ? t('Thinking…') : t('Reading the results…') });
                 const answer = await ollamaService.chatWithTools(settings.ollamaUrl, {
                     model,
                     messages: [system, ...messages],
@@ -373,12 +374,12 @@ class AssistantService {
                 messages.push(assistantMessage);
 
                 if (!assistantMessage.tool_calls) {
-                    return { messages, reply: assistantMessage.content || '(no answer)', pending: null };
+                    return { messages, reply: assistantMessage.content || t('(no answer)'), pending: null };
                 }
                 const next = await runCalls(assistantMessage, 0, false);
                 if (next) return { messages, reply: assistantMessage.content, pending: next };
             }
-            const reply = 'I stopped here: this request needed too many steps. Try asking for one thing at a time.';
+            const reply = t('I stopped here: this request needed too many steps. Try asking for one thing at a time.');
             messages.push({ role: 'assistant', content: reply });
             return { messages, reply, pending: null };
         } finally {

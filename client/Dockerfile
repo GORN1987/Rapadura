@@ -1,10 +1,12 @@
-# --- Build the React app ---
-FROM node:24-alpine AS build
+# --- Packages; docker-compose runs the development server on this stage ---
+FROM node:24-alpine AS deps
 WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci
 
+# --- Build the React app ---
+FROM deps AS build
 COPY . .
 # The API address is baked into the bundle at build time; the browser calls it directly
 ARG REACT_APP_API_URL=http://localhost:5000/api

@@ -2,10 +2,11 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Avatar, Box, Tooltip } from '@mui/material';
 import { getRecordPath } from '../../features/dynamic-modules/utils/fieldTypes';
+import { t } from '../../i18n';
 
 const getUserName = (user) => {
     const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
-    return user?.display_name || user?.name || fullName || user?.email || 'User';
+    return user?.display_name || user?.name || fullName || user?.email || t('User');
 };
 
 const getInitials = (name) => name
@@ -41,11 +42,11 @@ function UserAvatarLink({ user }) {
     }
 
     return (
-        <Tooltip title={`${name} · View my profile`}>
+        <Tooltip title={t('{name} · View my profile', { name })}>
             <Box
                 component={Link}
                 to={getRecordPath('users', user.id)}
-                aria-label={`View profile of ${name}`}
+                aria-label={t('View profile of {name}', { name })}
                 sx={{ display: 'inline-flex', borderRadius: '50%', p: 0.5, '&:hover': { bgcolor: 'action.hover' } }}
             >
                 {content}

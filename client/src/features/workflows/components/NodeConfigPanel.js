@@ -7,8 +7,9 @@ import AddIcon from '@mui/icons-material/Add';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import ScienceIcon from '@mui/icons-material/Science';
-import { NODE_TYPES, humanize } from '../utils/nodeTypes';
+import { NODE_TYPES } from '../utils/nodeTypes';
 import { testAiStep } from '../api/workflowsApi';
+import { fieldLabel, rich, t } from '../../../i18n';
 
 /*
  * Settings of the step (or arrow) selected on the Workflow Designer stage.
@@ -16,29 +17,29 @@ import { testAiStep } from '../api/workflowsApi';
  */
 
 const SPECIAL_PLACEHOLDERS = [
-    { token: 'id', label: 'Record ID' },
-    { token: 'record_link', label: 'Link to the record' },
-    { token: 'now', label: 'Current date and time' },
-    { token: 'today', label: 'Current date' },
-    { token: 'current_user_id', label: 'ID of the user who saved' },
-    { token: 'current_user_email', label: 'Email of the user who saved' }
+    { token: 'id', get label() { return t('Record ID'); } },
+    { token: 'record_link', get label() { return t('Link to the record'); } },
+    { token: 'now', get label() { return t('Current date and time'); } },
+    { token: 'today', get label() { return t('Current date'); } },
+    { token: 'current_user_id', get label() { return t('ID of the user who saved'); } },
+    { token: 'current_user_email', get label() { return t('Email of the user who saved'); } }
 ];
 
 // Placeholders offered by the "insert field" menus
 const placeholderGroups = (fields) => {
-    const own = fields.filter((field) => field.type !== 'PASSWORD').map((field) => ({ token: field.name, label: humanize(field.name) }));
+    const own = fields.filter((field) => field.type !== 'PASSWORD').map((field) => ({ token: field.name, label: (field.label || field.name) }));
     const linked = fields
         .filter((field) => field.type === 'RELATIONSHIP' && field.relatedTable)
         .flatMap((field) => (field.relatedTable === 'users'
             ? [
-                { token: `${field.name}.email`, label: `${humanize(field.name)} › Email` },
-                { token: `${field.name}.display_name`, label: `${humanize(field.name)} › Display Name` }
+                { token: `${field.name}.email`, label: t('{name} › Email', { name: (field.label || field.name) }) },
+                { token: `${field.name}.display_name`, label: t('{name} › Display Name', { name: (field.label || field.name) }) }
             ]
-            : [{ token: `${field.name}.name`, label: `${humanize(field.name)} › Name` }]));
+            : [{ token: `${field.name}.name`, label: t('{name} › Name', { name: (field.label || field.name) }) }]));
     return [
-        { title: 'Record fields', items: own },
-        ...(linked.length ? [{ title: 'Linked records', items: linked }] : []),
-        { title: 'Other', items: SPECIAL_PLACEHOLDERS }
+        { title: t('Record fields'), items: own },
+        ...(linked.length ? [{ title: t('Linked records'), items: linked }] : []),
+        { title: t('Other'), items: SPECIAL_PLACEHOLDERS }
     ];
 };
 
@@ -73,7 +74,7 @@ function PlaceholderTextField({ fields, value, onChange, ...props }) {
                     input: {
                         endAdornment: (
                             <InputAdornment position="end" sx={{ alignSelf: props.multiline ? 'flex-start' : 'center', mt: props.multiline ? 1 : 0 }}>
-                                <Tooltip title="Insert a field">
+                                <Tooltip title={t('Insert a field')}>
                                     <IconButton size="small" edge="end" onClick={(e) => setAnchor(e.currentTarget)}>
                                         <DataObjectIcon fontSize="small" />
                                     </IconButton>
@@ -102,18 +103,18 @@ function PlaceholderTextField({ fields, value, onChange, ...props }) {
 }
 
 const VALUE_HELP = {
-    DATETIME: 'e.g. 2026-12-31 14:00, or {{now}} / {{today}}',
-    RELATIONSHIP: 'ID of the linked record, e.g. {{current_user_id}}',
-    INT: 'A whole number',
-    'DECIMAL(10,2)': 'A number'
+    get DATETIME() { return t('e.g. 2026-12-31 14:00, or {{now}} / {{today}}'); },
+    get RELATIONSHIP() { return t('ID of the linked record, e.g. {{current_user_id}}'); },
+    get INT() { return t('A whole number'); },
+    get 'DECIMAL(10,2)'() { return t('A number'); }
 };
 
 // The value of a condition or an assignment, as the field type expects it
-function FieldValueInput({ field, fields, value, onChange, label = 'Value', allowEmpty = false }) {
+function FieldValueInput({ field, fields, value, onChange, label = t('Value'), allowEmpty = false }) {
     if (field?.type === 'LIST') {
         return (
             <TextField select fullWidth size="small" label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-                {allowEmpty && <MenuItem value=""><em>(empty)</em></MenuItem>}
+                {allowEmpty && <MenuItem value=""><em>{t('(empty)')}</em></MenuItem>}
                 {(field.options || []).map((option) => (
                     <MenuItem key={option.key} value={option.key}>{option.label}</MenuItem>
                 ))}
@@ -123,8 +124,8 @@ function FieldValueInput({ field, fields, value, onChange, label = 'Value', allo
     if (field?.type === 'BOOLEAN') {
         return (
             <TextField select fullWidth size="small" label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-                <MenuItem value="1">Yes</MenuItem>
-                <MenuItem value="0">No</MenuItem>
+                <MenuItem value="1">{t('Yes')}</MenuItem>
+                <MenuItem value="0">{t('No')}</MenuItem>
             </TextField>
         );
     }
@@ -139,7 +140,7 @@ function FieldValueInput({ field, fields, value, onChange, label = 'Value', allo
     );
 }
 
-function FieldSelect({ fields, value, onChange, label = 'Field' }) {
+function FieldSelect({ fields, value, onChange, label = t('Field') }) {
     const known = fields.some((field) => field.name === value);
     return (
         <TextField
@@ -150,11 +151,11 @@ function FieldSelect({ fields, value, onChange, label = 'Field' }) {
             value={value || ''}
             onChange={(e) => onChange(e.target.value)}
             error={Boolean(value) && !known}
-            helperText={value && !known ? 'This field no longer exists.' : undefined}
+            helperText={value && !known ? t('This field no longer exists.') : undefined}
         >
             {!known && value && <MenuItem value={value}>{value}</MenuItem>}
             {fields.map((field) => (
-                <MenuItem key={field.name} value={field.name}>{humanize(field.name)}</MenuItem>
+                <MenuItem key={field.name} value={field.name}>{(field.label || field.name)}</MenuItem>
             ))}
         </TextField>
     );
@@ -179,30 +180,30 @@ function StartConfig({ config, meta, onChange }) {
 
     return (
         <>
-            <TextField select fullWidth size="small" label="Run when a record is" value={config.event || 'save'} onChange={(e) => onChange({ event: e.target.value })}>
-                <MenuItem value="create">Created</MenuItem>
-                <MenuItem value="update">Updated</MenuItem>
-                <MenuItem value="save">Created or updated</MenuItem>
+            <TextField select fullWidth size="small" label={t('Run when a record is')} value={config.event || 'save'} onChange={(e) => onChange({ event: e.target.value })}>
+                <MenuItem value="create">{t('Created')}</MenuItem>
+                <MenuItem value="update">{t('Updated')}</MenuItem>
+                <MenuItem value="save">{t('Created or updated')}</MenuItem>
             </TextField>
 
             <Box>
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="subtitle2">Conditions</Typography>
+                    <Typography variant="subtitle2">{t('Conditions')}</Typography>
                     {conditions.length > 1 && (
                         <ToggleButtonGroup size="small" exclusive value={config.match || 'all'} onChange={(e, match) => match && onChange({ match })}>
-                            <ToggleButton value="all" sx={{ textTransform: 'none', py: 0.25 }}>All</ToggleButton>
-                            <ToggleButton value="any" sx={{ textTransform: 'none', py: 0.25 }}>Any</ToggleButton>
+                            <ToggleButton value="all" sx={{ textTransform: 'none', py: 0.25 }}>{t('All')}</ToggleButton>
+                            <ToggleButton value="any" sx={{ textTransform: 'none', py: 0.25 }}>{t('Any')}</ToggleButton>
                         </ToggleButtonGroup>
                     )}
                 </Box>
                 {conditions.length === 0 && (
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        No conditions: the workflow runs on every save of the chosen kind.
+                        {t('No conditions: the workflow runs on every save of the chosen kind.')}
                     </Typography>
                 )}
                 {conditions.length > 1 && (
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                        Runs when {config.match === 'any' ? 'any' : 'all'} of these hold.
+                        {config.match === 'any' ? t('Runs when any of these hold.') : t('Runs when all of these hold.')}
                     </Typography>
                 )}
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
@@ -211,9 +212,9 @@ function StartConfig({ config, meta, onChange }) {
                         const operator = operators.find((item) => item.value === condition.operator);
                         return (
                             // eslint-disable-next-line react/no-array-index-key
-                            <RowCard key={index} removeTitle="Remove condition" onRemove={() => onChange({ conditions: conditions.filter((_, i) => i !== index) })}>
+                            <RowCard key={index} removeTitle={t('Remove condition')} onRemove={() => onChange({ conditions: conditions.filter((_, i) => i !== index) })}>
                                 <FieldSelect fields={fields} value={condition.field} onChange={(value) => setCondition(index, { field: value, value: '' })} />
-                                <TextField select fullWidth size="small" label="Operator" value={condition.operator || 'equals'} onChange={(e) => setCondition(index, { operator: e.target.value })}>
+                                <TextField select fullWidth size="small" label={t('Operator')} value={condition.operator || 'equals'} onChange={(e) => setCondition(index, { operator: e.target.value })}>
                                     {operators.map((item) => <MenuItem key={item.value} value={item.value}>{item.label}</MenuItem>)}
                                 </TextField>
                                 {(operator?.needsValue ?? true) && (
@@ -229,7 +230,7 @@ function StartConfig({ config, meta, onChange }) {
                     sx={{ mt: 1, textTransform: 'none' }}
                     onClick={() => onChange({ conditions: [...conditions, { field: '', operator: 'equals', value: '' }] })}
                 >
-                    Add condition
+                    {t('Add condition')}
                 </Button>
             </Box>
         </>
@@ -243,16 +244,16 @@ function ChangeFieldsConfig({ config, meta, onChange }) {
 
     return (
         <Box>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>Set these fields</Typography>
+            <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('Set these fields')}</Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                 {assignments.map((assignment, index) => (
                     // eslint-disable-next-line react/no-array-index-key
-                    <RowCard key={index} removeTitle="Remove field" onRemove={() => onChange({ assignments: assignments.filter((_, i) => i !== index) })}>
+                    <RowCard key={index} removeTitle={t('Remove field')} onRemove={() => onChange({ assignments: assignments.filter((_, i) => i !== index) })}>
                         <FieldSelect fields={settable} value={assignment.field} onChange={(value) => setAssignment(index, { field: value, value: '' })} />
                         <FieldValueInput
                             field={settable.find((item) => item.name === assignment.field)}
                             fields={meta.fields}
-                            label="New value"
+                            label={t('New value')}
                             allowEmpty
                             value={assignment.value}
                             onChange={(value) => setAssignment(index, { value })}
@@ -261,10 +262,10 @@ function ChangeFieldsConfig({ config, meta, onChange }) {
                 ))}
             </Box>
             <Button size="small" startIcon={<AddIcon />} sx={{ mt: 1, textTransform: 'none' }} onClick={() => onChange({ assignments: [...assignments, { field: '', value: '' }] })}>
-                Add field
+                {t('Add field')}
             </Button>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-                An empty value clears the field. Changes made here don't start workflows again.
+                {t('An empty value clears the field. Changes made here don\'t start workflows again.')}
             </Typography>
         </Box>
     );
@@ -274,29 +275,29 @@ function SendEmailConfig({ config, meta, onChange }) {
     const emailFields = meta.fields.filter((field) => field.type === 'EMAIL');
     return (
         <>
-            <TextField select fullWidth size="small" label="Send from" value={config.accountId || ''} onChange={(e) => onChange({ accountId: e.target.value })}
-                helperText={meta.emailAccounts.length ? 'Outbound accounts are managed in Admin › Email Settings.' : 'No outbound account yet: add one in Admin › Email Settings.'}
+            <TextField select fullWidth size="small" label={t('Send from')} value={config.accountId || ''} onChange={(e) => onChange({ accountId: e.target.value })}
+                helperText={meta.emailAccounts.length ? t('Outbound accounts are managed in Admin › Email Settings.') : t('No outbound account yet: add one in Admin › Email Settings.')}
             >
-                <MenuItem value="">Default outbound account</MenuItem>
+                <MenuItem value="">{t('Default outbound account')}</MenuItem>
                 {meta.emailAccounts.map((account) => (
-                    <MenuItem key={account.id} value={account.id}>{account.name}{account.isDefault ? ' (default)' : ''}</MenuItem>
+                    <MenuItem key={account.id} value={account.id}>{account.name}{account.isDefault ? t(' (default)') : ''}</MenuItem>
                 ))}
             </TextField>
             <PlaceholderTextField
                 fields={meta.fields}
-                label="To"
+                label={t('To')}
                 required
                 value={config.to}
                 onChange={(to) => onChange({ to })}
                 helperText={emailFields.length
-                    ? `Addresses separated by commas. E.g. {{${emailFields[0].name}}}`
-                    : 'Addresses separated by commas, or fields such as {{assigned_user.email}}'}
+                    ? t('Addresses separated by commas. E.g. {{{name}}}', { name: emailFields[0].name })
+                    : t('Addresses separated by commas, or fields such as {{assigned_user.email}}')}
             />
-            <PlaceholderTextField fields={meta.fields} label="Cc" value={config.cc} onChange={(cc) => onChange({ cc })} />
-            <PlaceholderTextField fields={meta.fields} label="Subject" value={config.subject} onChange={(subject) => onChange({ subject })} />
-            <PlaceholderTextField fields={meta.fields} label="Message" multiline minRows={6} value={config.body} onChange={(body) => onChange({ body })} />
+            <PlaceholderTextField fields={meta.fields} label={t('Cc')} value={config.cc} onChange={(cc) => onChange({ cc })} />
+            <PlaceholderTextField fields={meta.fields} label={t('Subject')} value={config.subject} onChange={(subject) => onChange({ subject })} />
+            <PlaceholderTextField fields={meta.fields} label={t('Message')} multiline minRows={6} value={config.body} onChange={(body) => onChange({ body })} />
             <Typography variant="caption" color="text.secondary">
-                Emails are sent in the background; failures are listed in Admin › Email Logs.
+                {t('Emails are sent in the background; failures are listed in Admin › Email Logs.')}
             </Typography>
         </>
     );
@@ -305,31 +306,31 @@ function SendEmailConfig({ config, meta, onChange }) {
 function ShowMessageConfig({ config, meta, onChange }) {
     return (
         <>
-            <TextField select fullWidth size="small" label="Kind" value={config.severity || 'info'} onChange={(e) => onChange({ severity: e.target.value })}>
-                <MenuItem value="info">Information</MenuItem>
-                <MenuItem value="success">Success</MenuItem>
-                <MenuItem value="warning">Warning</MenuItem>
-                <MenuItem value="error">Error</MenuItem>
+            <TextField select fullWidth size="small" label={t('Kind')} value={config.severity || 'info'} onChange={(e) => onChange({ severity: e.target.value })}>
+                <MenuItem value="info">{t('Information')}</MenuItem>
+                <MenuItem value="success">{t('Success')}</MenuItem>
+                <MenuItem value="warning">{t('Warning')}</MenuItem>
+                <MenuItem value="error">{t('Error')}</MenuItem>
             </TextField>
-            <TextField select fullWidth size="small" label="Show as" value={config.display || 'toast'} onChange={(e) => onChange({ display: e.target.value })}>
-                <MenuItem value="toast">Notification (bottom corner)</MenuItem>
-                <MenuItem value="dialog">Dialog the user closes</MenuItem>
+            <TextField select fullWidth size="small" label={t('Show as')} value={config.display || 'toast'} onChange={(e) => onChange({ display: e.target.value })}>
+                <MenuItem value="toast">{t('Notification (bottom corner)')}</MenuItem>
+                <MenuItem value="dialog">{t('Dialog the user closes')}</MenuItem>
             </TextField>
             {config.display === 'dialog' && (
-                <PlaceholderTextField fields={meta.fields} label="Title" value={config.title} onChange={(title) => onChange({ title })} />
+                <PlaceholderTextField fields={meta.fields} label={t('Title')} value={config.title} onChange={(title) => onChange({ title })} />
             )}
-            <PlaceholderTextField fields={meta.fields} label="Message" required multiline minRows={3} value={config.message} onChange={(message) => onChange({ message })} />
+            <PlaceholderTextField fields={meta.fields} label={t('Message')} required multiline minRows={3} value={config.message} onChange={(message) => onChange({ message })} />
             <Typography variant="caption" color="text.secondary">
-                Shown to the user who saved the record, once the save completes.
+                {t('Shown to the user who saved the record, once the save completes.')}
             </Typography>
         </>
     );
 }
 
 const SOURCE_CHIPS = {
-    ai: { label: 'AI', color: 'success' },
-    default: { label: 'Default', color: 'warning' },
-    unchanged: { label: 'Unchanged', color: 'default' }
+    ai: { get label() { return t('AI'); }, color: 'success' },
+    default: { get label() { return t('Default'); }, color: 'warning' },
+    unchanged: { get label() { return t('Unchanged'); }, color: 'default' }
 };
 
 // Runs the AI step's settings on a record and shows what would be written (nothing is saved)
@@ -347,7 +348,7 @@ function AiTestBox({ config, meta }) {
         try {
             setResult(await testAiStep(meta.module.tableName, recordId, config));
         } catch (err) {
-            setError(err.response?.data?.message || err.message || 'The test failed.');
+            setError(err.response?.data?.message || err.message || t('The test failed.'));
         } finally {
             setRunning(false);
         }
@@ -357,9 +358,9 @@ function AiTestBox({ config, meta }) {
 
     return (
         <Box sx={{ border: '1px dashed', borderColor: 'divider', borderRadius: 2, p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <Typography variant="subtitle2">Test on a record</Typography>
+            <Typography variant="subtitle2">{t('Test on a record')}</Typography>
             <Box sx={{ display: 'flex', gap: 1 }}>
-                <TextField size="small" label="Record ID" value={recordId} onChange={(e) => setRecordId(e.target.value.replace(/\D/g, ''))} sx={{ width: 120 }} />
+                <TextField size="small" label={t('Record ID')} value={recordId} onChange={(e) => setRecordId(e.target.value.replace(/\D/g, ''))} sx={{ width: 120 }} />
                 <Button
                     variant="outlined"
                     startIcon={running ? <CircularProgress size={16} /> : <ScienceIcon />}
@@ -367,10 +368,10 @@ function AiTestBox({ config, meta }) {
                     onClick={run}
                     sx={{ textTransform: 'none', flex: 1 }}
                 >
-                    {running ? 'Asking the AI…' : 'Test'}
+                    {running ? t('Asking the AI…') : t('Test')}
                 </Button>
             </Box>
-            <Typography variant="caption" color="text.secondary">Nothing is saved. A first request can take a while if the model has to load.</Typography>
+            <Typography variant="caption" color="text.secondary">{t('Nothing is saved. A first request can take a while if the model has to load.')}</Typography>
             {error && <Alert severity="error" sx={{ py: 0 }}>{error}</Alert>}
             {result && (
                 <>
@@ -378,14 +379,14 @@ function AiTestBox({ config, meta }) {
                         <Box key={outcome.field} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
                             <Chip size="small" {...SOURCE_CHIPS[outcome.source]} sx={{ flexShrink: 0 }} />
                             <Box sx={{ minWidth: 0 }}>
-                                <Typography variant="body2" fontWeight={600}>{humanize(outcome.field)}</Typography>
+                                <Typography variant="body2" fontWeight={600}>{fieldLabel(meta.module.tableName, outcome.field)}</Typography>
                                 <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{display(result.values?.[outcome.field])}</Typography>
-                                {outcome.reason && <Typography variant="caption" color="text.secondary">AI answer not used: {outcome.reason}</Typography>}
+                                {outcome.reason && <Typography variant="caption" color="text.secondary">{t('AI answer not used: {reason}', { reason: outcome.reason })}</Typography>}
                             </Box>
                         </Box>
                     ))}
                     <Button size="small" onClick={() => setShowPrompt((prev) => !prev)} sx={{ alignSelf: 'flex-start', textTransform: 'none' }}>
-                        {showPrompt ? 'Hide' : 'Show'} the prompt sent
+                        {showPrompt ? t('Hide the prompt sent') : t('Show the prompt sent')}
                     </Button>
                     {showPrompt && (
                         <Box component="pre" sx={{ m: 0, p: 1, bgcolor: 'action.hover', borderRadius: 1, fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', maxHeight: 240, overflow: 'auto' }}>
@@ -409,49 +410,48 @@ function AiPromptConfig({ config, meta, onChange }) {
         <>
             {!ai.configured && (
                 <Alert severity="warning" sx={{ py: 0 }}>
-                    The AI provider is not set up yet: choose the Ollama server and model in Admin › AI Search Settings.
+                    {t('The AI provider is not set up yet: choose the Ollama server and model in Admin › AI Search Settings.')}
                 </Alert>
             )}
-            <TextField select fullWidth size="small" label="Model" value={config.model || ''} onChange={(e) => onChange({ model: e.target.value })}>
-                <MenuItem value="">Default model{ai.model ? ` (${ai.model})` : ''}</MenuItem>
+            <TextField select fullWidth size="small" label={t('Model')} value={config.model || ''} onChange={(e) => onChange({ model: e.target.value })}>
+                <MenuItem value="">{ai.model ? t('Default model ({model})', { model: ai.model }) : t('Default model')}</MenuItem>
                 {models.map((model) => <MenuItem key={model} value={model}>{model}</MenuItem>)}
             </TextField>
             <PlaceholderTextField
                 fields={meta.fields}
-                label="Prompt"
+                label={t('Prompt')}
                 required
                 multiline
                 minRows={6}
                 value={config.prompt}
                 onChange={(prompt) => onChange({ prompt })}
-                helperText="What the AI should do, with the record's content as placeholders, e.g. Classify this lead: {{description}}. Related records: {{assigned_user.display_name}}."
+                helperText={t('What the AI should do, with the record\'s content as placeholders, e.g. Classify this lead: {{description}}. Related records: {{assigned_user.display_name}}.')}
             />
 
             <Box>
-                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>Write the answer to</Typography>
+                <Typography variant="subtitle2" sx={{ mb: 0.5 }}>{t('Write the answer to')}</Typography>
                 <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
-                    The AI is told each field's type (number, date, list items…) and its answer is converted to it. When it
-                    can't give a valid value, the default is used; without a default the field is left as it is.
+                    {t('The AI is told each field\'s type (number, date, list items…) and its answer is converted to it. When it can\'t give a valid value, the default is used; without a default the field is left as it is.')}
                 </Typography>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
                     {outputs.map((output, index) => {
                         const field = fillable.find((item) => item.name === output.field);
                         return (
                             // eslint-disable-next-line react/no-array-index-key
-                            <RowCard key={index} removeTitle="Remove field" onRemove={() => onChange({ outputs: outputs.filter((_, i) => i !== index) })}>
+                            <RowCard key={index} removeTitle={t('Remove field')} onRemove={() => onChange({ outputs: outputs.filter((_, i) => i !== index) })}>
                                 <FieldSelect fields={fillable} value={output.field} onChange={(value) => setOutput(index, { field: value, default: '' })} />
                                 <TextField
                                     fullWidth
                                     size="small"
-                                    label="What to put here (optional)"
-                                    placeholder="e.g. A one-sentence summary"
+                                    label={t('What to put here (optional)')}
+                                    placeholder={t('e.g. A one-sentence summary')}
                                     value={output.instructions || ''}
                                     onChange={(e) => setOutput(index, { instructions: e.target.value })}
                                 />
                                 <FieldValueInput
                                     field={field}
                                     fields={meta.fields}
-                                    label="Default if the AI can't answer"
+                                    label={t('Default if the AI can\'t answer')}
                                     allowEmpty
                                     value={output.default}
                                     onChange={(value) => setOutput(index, { default: value })}
@@ -461,16 +461,14 @@ function AiPromptConfig({ config, meta, onChange }) {
                     })}
                 </Box>
                 <Button size="small" startIcon={<AddIcon />} sx={{ mt: 1, textTransform: 'none' }} onClick={() => onChange({ outputs: [...outputs, { field: '', instructions: '', default: '' }] })}>
-                    Add field
+                    {t('Add field')}
                 </Button>
             </Box>
 
             <AiTestBox config={config} meta={meta} />
 
             <Alert severity="info" sx={{ py: 0 }}>
-                The AI request runs as a job of the shared queue, so saving the record doesn't wait for it. The steps
-                after this one run once the answer is written. If the AI can't be reached, the job is tried 3 times,
-                then the defaults are written.
+                {t('The AI request runs as a job of the shared queue, so saving the record doesn\'t wait for it. The steps after this one run once the answer is written. If the AI can\'t be reached, the job is tried 3 times, then the defaults are written.')}
             </Alert>
         </>
     );
@@ -486,7 +484,7 @@ function TimerConfig({ config, onChange }) {
                 <TextField
                     size="small"
                     type="number"
-                    label="Wait"
+                    label={t('Wait')}
                     value={config.amount ?? 1}
                     onChange={(e) => onChange({ amount: e.target.value === '' ? '' : Math.max(1, Math.min(UNIT_LIMITS[unit], Math.round(Number(e.target.value) || 1))) })}
                     slotProps={{ htmlInput: { min: 1, max: UNIT_LIMITS[unit] } }}
@@ -496,28 +494,26 @@ function TimerConfig({ config, onChange }) {
                     select
                     fullWidth
                     size="small"
-                    label="Unit"
+                    label={t('Unit')}
                     value={unit}
                     onChange={(e) => onChange({ unit: e.target.value, amount: Math.min(Number(config.amount) || 1, UNIT_LIMITS[e.target.value]) })}
                 >
-                    <MenuItem value="minutes">Minutes</MenuItem>
-                    <MenuItem value="hours">Hours</MenuItem>
-                    <MenuItem value="days">Days</MenuItem>
+                    <MenuItem value="minutes">{t('Minutes')}</MenuItem>
+                    <MenuItem value="hours">{t('Hours')}</MenuItem>
+                    <MenuItem value="days">{t('Days')}</MenuItem>
                 </TextField>
             </Box>
             <FormControlLabel
                 control={<Switch checked={Boolean(config.recheck)} onChange={(e) => onChange({ recheck: e.target.checked })} />}
-                label="Only continue if the record still meets the start conditions"
+                label={t('Only continue if the record still meets the start conditions')}
             />
             <Typography variant="caption" color="text.secondary">
                 {config.recheck
-                    ? 'When the time is up, the start conditions are checked against the record as it is then ("changed to X" is read as "equals X"). If they no longer hold, the steps after the timer are skipped.'
-                    : 'When the time is up, the steps after the timer run whatever the record holds then.'}
+                    ? t('When the time is up, the start conditions are checked against the record as it is then ("changed to X" is read as "equals X"). If they no longer hold, the steps after the timer are skipped.')
+                    : t('When the time is up, the steps after the timer run whatever the record holds then.')}
             </Typography>
             <Alert severity="info" sx={{ py: 0 }}>
-                The steps after a timer run in the background from a shared queue that the server checks every few
-                seconds. Their messages are sent as notifications to the user who saved the record. The workflow's
-                waiting items are listed under "Waiting" at the top of the designer.
+                {t('The steps after a timer run in the background from a shared queue that the server checks every few seconds. Their messages are sent as notifications to the user who saved the record. The workflow\'s waiting items are listed under "Waiting" at the top of the designer.')}
             </Alert>
         </>
     );
@@ -536,17 +532,17 @@ export default function NodeConfigPanel({ selected, nodes, edges, meta, onChange
     if (!selected) {
         return (
             <Box sx={{ p: 2 }}>
-                <Typography variant="subtitle1" fontWeight={700} gutterBottom>Properties</Typography>
+                <Typography variant="subtitle1" fontWeight={700} gutterBottom>{t('Properties')}</Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Select a step on the stage to configure it, or an arrow to remove it.
+                    {t('Select a step on the stage to configure it, or an arrow to remove it.')}
                 </Typography>
                 <Divider sx={{ my: 2 }} />
-                <Typography variant="subtitle2" gutterBottom>How to build a workflow</Typography>
+                <Typography variant="subtitle2" gutterBottom>{t('How to build a workflow')}</Typography>
                 <Typography variant="body2" color="text.secondary" component="ol" sx={{ pl: 2.5, m: 0, '& li': { mb: 0.75 } }}>
-                    <li>Drag a Start Event onto the stage and set when it runs.</li>
-                    <li>Drag actions onto the stage.</li>
-                    <li>Drag from the dot on the right of a step to the next step to link them with an arrow.</li>
-                    <li>End branches with a Stop Event, then save.</li>
+                    <li>{t('Drag a Start Event onto the stage and set when it runs.')}</li>
+                    <li>{t('Drag actions onto the stage.')}</li>
+                    <li>{t('Drag from the dot on the right of a step to the next step to link them with an arrow.')}</li>
+                    <li>{t('End branches with a Stop Event, then save.')}</li>
                 </Typography>
             </Box>
         );
@@ -559,12 +555,12 @@ export default function NodeConfigPanel({ selected, nodes, edges, meta, onChange
         const name = (node) => node?.label || NODE_TYPES[node?.type]?.label || '?';
         return (
             <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Typography variant="subtitle1" fontWeight={700}>Arrow</Typography>
+                <Typography variant="subtitle1" fontWeight={700}>{t('Arrow')}</Typography>
                 <Typography variant="body2">
-                    From <strong>{name(from)}</strong> to <strong>{name(to)}</strong>: once the first step is done, the second one runs.
+                    {rich('From {from} to {to}: once the first step is done, the second one runs.', { from: <strong>{name(from)}</strong>, to: <strong>{name(to)}</strong> })}
                 </Typography>
                 <Button color="error" variant="outlined" startIcon={<DeleteOutlineIcon />} onClick={() => onDeleteEdge(selected.id)} sx={{ textTransform: 'none' }}>
-                    Delete arrow
+                    {t('Delete arrow')}
                 </Button>
             </Box>
         );
@@ -583,7 +579,7 @@ export default function NodeConfigPanel({ selected, nodes, edges, meta, onChange
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                 <Box sx={{ color: type.color, display: 'flex' }}><Icon /></Box>
                 <Typography variant="subtitle1" fontWeight={700} sx={{ flex: 1 }}>{type.label}</Typography>
-                <Tooltip title="Delete step">
+                <Tooltip title={t('Delete step')}>
                     <IconButton size="small" color="error" onClick={() => onDeleteNode(node.id)}>
                         <DeleteOutlineIcon fontSize="small" />
                     </IconButton>
@@ -592,16 +588,16 @@ export default function NodeConfigPanel({ selected, nodes, edges, meta, onChange
             <Typography variant="body2" color="text.secondary" sx={{ mt: -1 }}>{type.description}</Typography>
 
             {type.inputs && !linkedIn && (
-                <Alert severity="warning" sx={{ py: 0 }}>No arrow points to this step, so it never runs.</Alert>
+                <Alert severity="warning" sx={{ py: 0 }}>{t('No arrow points to this step, so it never runs.')}</Alert>
             )}
             {node.type === 'start' && !linkedOut && (
-                <Alert severity="info" sx={{ py: 0 }}>Link this start event to the first action with an arrow.</Alert>
+                <Alert severity="info" sx={{ py: 0 }}>{t('Link this start event to the first action with an arrow.')}</Alert>
             )}
 
             <TextField
                 fullWidth
                 size="small"
-                label="Name on the stage"
+                label={t('Name on the stage')}
                 placeholder={type.label}
                 value={node.label || ''}
                 onChange={(e) => onChangeNode(node.id, { label: e.target.value })}

@@ -5,6 +5,7 @@ import {
   TableContainer, TableHead, TableRow, Paper, CircularProgress
 } from '@mui/material';
 import api from '../../api';
+import { fieldLabel, moduleLabel, t } from '../../i18n';
 
 export default function RelationshipPickerModal({ open, tableName = '', onClose, onSelectRecord, excludeIds = [] }) {
   const [records, setRecords] = useState([]);
@@ -46,7 +47,7 @@ export default function RelationshipPickerModal({ open, tableName = '', onClose,
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, tableName]);
 
-  const displayTitleName = (tableName || '').replace(/_/g, ' ');
+  const displayTitleName = tableName ? moduleLabel(tableName) : '';
 
   return (
     <Dialog 
@@ -56,31 +57,31 @@ export default function RelationshipPickerModal({ open, tableName = '', onClose,
       fullWidth
       sx={{ zIndex: 1301 }} // Ensure dialog opens over parent modal
     >
-      <DialogTitle style={{ textTransform: 'capitalize', fontWeight: 600 }}>
-        Link Record From: {displayTitleName || 'Target Table'}
+      <DialogTitle style={{ fontWeight: 600 }}>
+        {t('Link Record From: {displayTitleName}', { displayTitleName: displayTitleName || t('Target Table') })}
       </DialogTitle>
       <DialogContent dividers>
         {loading ? (
           <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', py: 4, gap: 2 }}>
             <CircularProgress size={24} />
-            <Typography color="text.secondary">Loading metadata mapping tables...</Typography>
+            <Typography color="text.secondary">{t('Loading metadata mapping tables...')}</Typography>
           </Box>
         ) : records.length === 0 ? (
           <Typography align="center" color="text.secondary" sx={{ py: 4 }}>
-            No records found inside table "{displayTitleName}".
+            {t('No records found inside table "{displayTitleName}".', { displayTitleName })}
           </Typography>
         ) : (
           <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: '8px' }}>
             <Table size="small">
               <TableHead sx={{ bgcolor: 'surface.subtle' }}>
                 <TableRow>
-                  <TableCell style={{ fontWeight: 'bold', width: '80px' }}>ID</TableCell>
+                  <TableCell style={{ fontWeight: 'bold', width: '80px' }}>{t('ID')}</TableCell>
                   {visibleColumns.map(c => (
                     <TableCell key={c.name} style={{ fontWeight: 'bold' }}>
-                      {c.name.replace(/_/g, ' ').toUpperCase()}
+                      {fieldLabel(tableName, c.name).toUpperCase()}
                     </TableCell>
                   ))}
-                  <TableCell align="right" style={{ fontWeight: 'bold', width: '120px' }}>Action</TableCell>
+                  <TableCell align="right" style={{ fontWeight: 'bold', width: '120px' }}>{t('Action')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -100,7 +101,7 @@ export default function RelationshipPickerModal({ open, tableName = '', onClose,
                         onClick={() => onSelectRecord(rec)} 
                         sx={{ borderRadius: '6px', textTransform: 'none' }}
                       >
-                        Choose Link
+                        {t('Choose Link')}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -112,7 +113,7 @@ export default function RelationshipPickerModal({ open, tableName = '', onClose,
       </DialogContent>
       <DialogActions sx={{ p: 2, bgcolor: 'surface.subtle' }}>
         <Button onClick={onClose} color="inherit" variant="outlined" sx={{ borderRadius: '6px' }}>
-          Cancel
+          {t('Cancel')}
         </Button>
       </DialogActions>
     </Dialog>

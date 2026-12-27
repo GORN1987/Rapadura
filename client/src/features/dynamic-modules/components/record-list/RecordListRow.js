@@ -16,6 +16,7 @@ import {
     canEditField, formatDateTime, getListOptionLabel, isBooleanField, isDateField, isEmptyValue, isFileField, isListField,
     isTeamsField
 } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 const getRowId = (row) => row?.id ?? row?._id;
 
@@ -24,7 +25,7 @@ export const CellValue = ({ col, value }) => {
     if (isBooleanField(col)) {
         return (
             <Chip
-                label={value ? 'Yes' : 'No'}
+                label={value ? t('Yes') : t('No')}
                 size="small"
                 color={value ? 'success' : 'default'}
                 variant="outlined"
@@ -45,7 +46,7 @@ export const RecordNameLink = ({ row, value, recordPath }) => (
         underline="hover"
         sx={{ fontWeight: 600, color: 'primary.main' }}
     >
-        {isEmptyValue(value) ? `Record #${getRowId(row)}` : String(value)}
+        {isEmptyValue(value) ? t('Record #{row}', { row: getRowId(row) }) : String(value)}
     </Link>
 );
 
@@ -102,8 +103,8 @@ const EditingRow = ({ tableName, columns, row, nameColumns = [], recordPath, has
             console.error('Error saving record:', error);
             setSaving(false);
             dialogs.alert({
-                title: "Couldn't save the record",
-                message: error.response?.data?.message || 'Failed to save record.',
+                title: t('Couldn\'t save the record'),
+                message: error.response?.data?.message || t('Failed to save record.'),
                 tone: 'error'
             });
         }
@@ -147,14 +148,14 @@ const EditingRow = ({ tableName, columns, row, nameColumns = [], recordPath, has
             ))}
 
             <RowActions>
-                <Tooltip title="Save changes">
+                <Tooltip title={t('Save changes')}>
                     <span>
                         <IconButton size="small" color="success" onClick={handleSave} disabled={saving}>
                             {saving ? <CircularProgress size={16} /> : <CheckIcon fontSize="small" />}
                         </IconButton>
                     </span>
                 </Tooltip>
-                <Tooltip title="Cancel">
+                <Tooltip title={t('Cancel')}>
                     <span>
                         <IconButton size="small" onClick={onCancel} disabled={saving}>
                             <CloseIcon fontSize="small" />
@@ -213,14 +214,14 @@ export default function RecordListRow({
 
             <RowActions>
                 {hasEditPermission && (
-                    <Tooltip title="Edit Record">
+                    <Tooltip title={t('Edit Record')}>
                         <IconButton size="small" color="primary" onClick={onEdit}>
                             <EditIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>
                 )}
                 {hasDeletePermission && (
-                    <Tooltip title="Delete Record">
+                    <Tooltip title={t('Delete Record')}>
                         <IconButton size="small" color="error" onClick={onDelete}>
                             <DeleteIcon fontSize="small" />
                         </IconButton>

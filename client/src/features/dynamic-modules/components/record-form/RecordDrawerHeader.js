@@ -9,6 +9,7 @@ import DescriptionIcon from '@mui/icons-material/Description';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { formatTableName } from '../../utils/fieldTypes';
 import { getModuleActionIcon } from '../module-actions/moduleActionIcons';
+import { t } from '../../../../i18n';
 
 export default function RecordDrawerHeader({
     tableName,
@@ -32,19 +33,19 @@ export default function RecordDrawerHeader({
     const actions = [
         hasEditPermission && {
             key: 'edit-mode',
-            label: isFormInEditMode ? 'Switch to View Mode' : 'Edit All Fields',
+            label: isFormInEditMode ? t('Switch to View Mode') : t('Edit All Fields'),
             icon: isFormInEditMode ? <VisibilityIcon fontSize="small" /> : <EditIcon fontSize="small" />,
             onClick: onToggleEditMode
         },
         isEditingRecord && onOpenAuditLog && {
             key: 'audit-log',
-            label: 'View Audit Log',
+            label: t('View Audit Log'),
             icon: <HistoryIcon fontSize="small" />,
             onClick: onOpenAuditLog
         },
         isEditingRecord && onOpenWorkflowRuns && {
             key: 'workflow-runs',
-            label: 'Workflow Processes',
+            label: t('Workflow Processes'),
             icon: <AccountTreeIcon fontSize="small" />,
             onClick: onOpenWorkflowRuns
         }
@@ -99,19 +100,19 @@ export default function RecordDrawerHeader({
         >
             <Box sx={{ minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 'bold', textTransform: 'capitalize', minWidth: 0 }}>
+                    <Typography variant="h6" component="div" noWrap sx={{ fontWeight: 'bold', minWidth: 0 }}>
                         {isEditingRecord
-                            ? <>Record Details<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> ({displayName})</Box></>
-                            : `New ${displayName}`}
+                            ? <>{t('Record Details')}<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> ({displayName})</Box></>
+                            : t('New {displayName}', { displayName })}
                     </Typography>
                     {isEditingRecord && (
-                        <Chip label={`ID: ${recordId}`} size="small" variant="outlined" sx={{ fontFamily: 'monospace', flexShrink: 0 }} />
+                        <Chip label={t('ID: {recordId}', { recordId })} size="small" variant="outlined" sx={{ fontFamily: 'monospace', flexShrink: 0 }} />
                     )}
                 </Box>
                 <Typography variant="caption" color="text.secondary" noWrap component="div">
                     {hasEditPermission
-                        ? (isFormInEditMode ? 'Edit mode enabled for all fields' : 'Click any field to edit directly')
-                        : 'Read-only mode'}
+                        ? (isFormInEditMode ? t('Edit mode enabled for all fields') : t('Click any field to edit directly'))
+                        : t('Read-only mode')}
                 </Typography>
             </Box>
 
@@ -129,7 +130,7 @@ export default function RecordDrawerHeader({
                             aria-controls={menuAnchor ? 'record-actions-menu' : undefined}
                             sx={{ textTransform: 'none', fontWeight: 600 }}
                         >
-                            Actions
+                            {t('Actions')}
                         </Button>
                         <Menu
                             id="record-actions-menu"
@@ -144,7 +145,7 @@ export default function RecordDrawerHeader({
                             {actions.map(renderItem)}
                             {templateActions.length > 0 && (actions.length > 0 || specialActions.length > 0) && <Divider />}
                             {templateActions.length > 0 && (
-                                <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'transparent' }}>Templates</ListSubheader>
+                                <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'transparent' }}>{t('Templates')}</ListSubheader>
                             )}
                             {templateActions.map(renderItem)}
                         </Menu>

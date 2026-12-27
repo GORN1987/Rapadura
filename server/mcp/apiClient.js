@@ -1,3 +1,5 @@
+const { getRequestLanguage } = require('../i18n');
+
 // Calls the REST API (/api) on behalf of an MCP client, so every route keeps its own
 // permission, team and validation checks.
 
@@ -19,6 +21,8 @@ const createApiClient = ({ baseUrl, getToken, refreshToken }) => {
             method,
             headers: {
                 Authorization: `Bearer ${await getToken()}`,
+                // The assistant calls the API on behalf of a request: keep its language
+                ...(getRequestLanguage() && { 'X-Language': getRequestLanguage() }),
                 ...(body !== undefined && { 'Content-Type': 'application/json' })
             },
             body: body !== undefined ? JSON.stringify(body) : undefined

@@ -8,11 +8,12 @@ import LinkOffIcon from '@mui/icons-material/LinkOff';
 import LoginIcon from '@mui/icons-material/Login';
 import { disconnectExchange, fetchEmailAccount, saveEmailAccount, startExchangeSignIn } from '../api/emailAccountsApi';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { rich, t } from '../../../i18n';
 
 const SMTP_SECURITY_OPTIONS = [
     { value: 'starttls', label: 'STARTTLS', port: 587 },
-    { value: 'ssl', label: 'SSL/TLS', port: 465 },
-    { value: 'none', label: 'None', port: 25 }
+    { value: 'ssl', get label() { return t('SSL/TLS'); }, port: 465 },
+    { value: 'none', get label() { return t('None'); }, port: 25 }
 ];
 
 // Settings of each type, including the secret inputs (always sent blank unless retyped)
@@ -29,8 +30,8 @@ const SecretField = ({ label, value, saved, onChange }) => (
         type="password"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={saved ? '•••••••• (saved)' : ''}
-        helperText={saved ? 'Leave blank to keep the saved value.' : ' '}
+        placeholder={saved ? t('•••••••• (saved)') : ''}
+        helperText={saved ? t('Leave blank to keep the saved value.') : ' '}
         autoComplete="new-password"
         fullWidth
         slotProps={{ inputLabel: { shrink: saved || Boolean(value) || undefined } }}
@@ -77,7 +78,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
         fetchEmailAccount(accountId)
             .then((account) => {
                 if (!active) return;
-                if (!account) return setError('This account no longer exists.');
+                if (!account) return setError(t('This account no longer exists.'));
                 const { hasPassword, hasClientSecret, connected, account: mailbox, connectedAt, ...settings } = account.settings;
                 setName(account.name);
                 setType(account.type);
@@ -87,7 +88,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                 setSaved({ type: account.type, hasPassword, hasClientSecret, connected, account: mailbox });
                 return undefined;
             })
-            .catch((err) => { if (active) setError(err.response?.data?.message || 'Failed to load the account.'); })
+            .catch((err) => { if (active) setError(err.response?.data?.message || t('Failed to load the account.')); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
     }, [open, accountId, direction]);
@@ -122,7 +123,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
         try {
             await task();
         } catch (err) {
-            setError(err.response?.data?.message || 'Something went wrong.');
+            setError(err.response?.data?.message || t('Something went wrong.'));
         } finally {
             setBusy(null);
         }
@@ -141,9 +142,9 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
 
     const handleDisconnect = async () => {
         const confirmed = await dialogs.confirm({
-            title: 'Disconnect the Microsoft account?',
-            message: `${saved.account || 'The Microsoft account'} will be signed out. "${name}" can't send mail until someone signs in again.`,
-            confirmText: 'Disconnect',
+            title: t('Disconnect the Microsoft account?'),
+            message: t('{account} will be signed out. "{name}" can\'t send mail until someone signs in again.', { account: saved.account || t('The Microsoft account'), name }),
+            confirmText: t('Disconnect'),
             tone: 'warning'
         });
         if (!confirmed) return;
@@ -154,7 +155,9 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
     };
 
     const spinner = (action, icon) => (busy === action ? <CircularProgress size={18} color="inherit" /> : icon);
-    const title = `${accountId ? 'Edit' : 'Add'} ${direction === 'inbound' ? 'Inbound' : 'Outbound'} Account`;
+    const title = direction === 'inbound'
+        ? (accountId ? t('Edit Inbound Account') : t('Add Inbound Account'))
+        : (accountId ? t('Edit Outbound Account') : t('Add Outbound Account'));
 
     return (
         <Dialog open={open} onClose={busy ? undefined : onClose} maxWidth="md" fullWidth>
@@ -166,8 +169,8 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                     <Grid container spacing={2}>
                         <Grid size={{ xs: 12, sm: direction === 'outbound' ? 7 : 12 }}>
                             <TextField
-                                label="Account Name"
-                                placeholder={direction === 'inbound' ? 'Support inbox' : 'Notifications'}
+                                label={t('Account Name')}
+                                placeholder={direction === 'inbound' ? t('Support inbox') : t('Notifications')}
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
                                 required
@@ -184,8 +187,8 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                     value={type}
                                     onChange={(e, value) => value && setType(value)}
                                 >
-                                    <ToggleButton value="smtp">SMTP</ToggleButton>
-                                    <ToggleButton value="exchange">Microsoft Exchange</ToggleButton>
+                                    <ToggleButton value="smtp">{t('SMTP')}</ToggleButton>
+                                    <ToggleButton value="exchange">{t('Microsoft Exchange')}</ToggleButton>
                                 </ToggleButtonGroup>
                             </Grid>
                         )}
@@ -194,7 +197,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                             <>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="From Name"
+                                        label={t('From Name')}
                                         value={settings.fromName}
                                         onChange={(e) => setSettings({ fromName: e.target.value })}
                                         fullWidth
@@ -202,12 +205,12 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="From Address"
+                                        label={t('From Address')}
                                         type="email"
                                         value={settings.fromAddress}
                                         onChange={(e) => setSettings({ fromAddress: e.target.value })}
                                         required={type === 'smtp'}
-                                        helperText={type === 'exchange' ? 'Optional: defaults to the signed-in mailbox (another address needs Send As rights).' : ' '}
+                                        helperText={type === 'exchange' ? t('Optional: defaults to the signed-in mailbox (another address needs Send As rights).') : ' '}
                                         fullWidth
                                     />
                                 </Grid>
@@ -220,7 +223,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                             <>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="SMTP Server"
+                                        label={t('SMTP Server')}
                                         placeholder="smtp.example.com"
                                         value={settings.host}
                                         onChange={(e) => setSettings({ host: e.target.value })}
@@ -229,32 +232,32 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                     />
                                 </Grid>
                                 <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField select label="Security" value={settings.security} onChange={(e) => handleSecurityChange(e.target.value)} fullWidth>
+                                    <TextField select label={t('Security')} value={settings.security} onChange={(e) => handleSecurityChange(e.target.value)} fullWidth>
                                         {SMTP_SECURITY_OPTIONS.map((option) => (
                                             <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
                                         ))}
                                     </TextField>
                                 </Grid>
                                 <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField label="Port" type="number" value={settings.port} onChange={(e) => setSettings({ port: e.target.value })} fullWidth />
+                                    <TextField label={t('Port')} type="number" value={settings.port} onChange={(e) => setSettings({ port: e.target.value })} fullWidth />
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="Username"
+                                        label={t('Username')}
                                         value={settings.username}
                                         onChange={(e) => setSettings({ username: e.target.value })}
-                                        helperText="Leave blank if the server doesn't require authentication."
+                                        helperText={t('Leave blank if the server doesn\'t require authentication.')}
                                         autoComplete="off"
                                         fullWidth
                                     />
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
-                                    <SecretField label="Password" value={settings.password} saved={savedForType.hasPassword} onChange={(password) => setSettings({ password })} />
+                                    <SecretField label={t('Password')} value={settings.password} saved={savedForType.hasPassword} onChange={(password) => setSettings({ password })} />
                                 </Grid>
                                 <Grid size={12}>
                                     <FormControlLabel
                                         control={<Checkbox checked={Boolean(settings.allowSelfSigned)} onChange={(e) => setSettings({ allowSelfSigned: e.target.checked })} />}
-                                        label="Accept self-signed certificates"
+                                        label={t('Accept self-signed certificates')}
                                     />
                                 </Grid>
                             </>
@@ -264,12 +267,14 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                             <>
                                 <Grid size={12}>
                                     <Alert severity="info">
-                                        Register an app in Microsoft Entra ID (Azure) with the delegated Microsoft Graph permissions
-                                        {' '}<strong>Mail.Send</strong>, <strong>User.Read</strong> and <strong>offline_access</strong>, a client secret,
-                                        and this Web redirect URI:
+                                        {rich('Register an app in Microsoft Entra ID (Azure) with the delegated Microsoft Graph permissions {permission1}, {permission2} and {permission3}, a client secret, and this Web redirect URI:', {
+                                            permission1: <strong>Mail.Send</strong>,
+                                            permission2: <strong>User.Read</strong>,
+                                            permission3: <strong>offline_access</strong>
+                                        })}
                                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
                                             <Box component="code" sx={{ wordBreak: 'break-all' }}>{redirectUri}</Box>
-                                            <Tooltip title="Copy">
+                                            <Tooltip title={t('Copy')}>
                                                 <IconButton size="small" onClick={() => navigator.clipboard?.writeText(redirectUri)}>
                                                     <ContentCopyIcon fontSize="small" />
                                                 </IconButton>
@@ -279,7 +284,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="Directory (Tenant) ID"
+                                        label={t('Directory (Tenant) ID')}
                                         value={settings.tenantId}
                                         onChange={(e) => setSettings({ tenantId: e.target.value.trim() })}
                                         required
@@ -288,7 +293,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="Application (Client) ID"
+                                        label={t('Application (Client) ID')}
                                         value={settings.clientId}
                                         onChange={(e) => setSettings({ clientId: e.target.value.trim() })}
                                         required
@@ -297,7 +302,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <SecretField
-                                        label="Client Secret"
+                                        label={t('Client Secret')}
                                         value={settings.clientSecret}
                                         saved={savedForType.hasClientSecret}
                                         onChange={(clientSecret) => setSettings({ clientSecret })}
@@ -306,9 +311,9 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                 <Grid size={{ xs: 12, sm: 6 }} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, flexWrap: 'wrap', pt: 1 }}>
                                     {savedForType.connected ? (
                                         <>
-                                            <Chip color="success" label={`Signed in as ${savedForType.account || 'Microsoft account'}`} />
+                                            <Chip color="success" label={t('Signed in as {account}', { account: savedForType.account || t('Microsoft account') })} />
                                             <Button size="small" color="error" startIcon={spinner('disconnect', <LinkOffIcon />)} onClick={handleDisconnect} disabled={Boolean(busy)}>
-                                                Disconnect
+                                                {t('Disconnect')}
                                             </Button>
                                         </>
                                     ) : (
@@ -317,9 +322,9 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                             startIcon={spinner('signin', <LoginIcon />)}
                                             onClick={handleSignIn}
                                             disabled={Boolean(busy)}
-                                            title="Saves the account, then opens the Microsoft sign-in"
+                                            title={t('Saves the account, then opens the Microsoft sign-in')}
                                         >
-                                            Save & Sign in with Microsoft
+                                            {t('Save & Sign in with Microsoft')}
                                         </Button>
                                     )}
                                 </Grid>
@@ -330,7 +335,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                             <>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="IMAP Server"
+                                        label={t('IMAP Server')}
                                         placeholder="imap.gmail.com"
                                         value={settings.host}
                                         onChange={(e) => setSettings({ host: e.target.value })}
@@ -339,17 +344,17 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                     />
                                 </Grid>
                                 <Grid size={{ xs: 6, sm: 3 }}>
-                                    <TextField label="Port" type="number" value={settings.port} onChange={(e) => setSettings({ port: e.target.value })} fullWidth />
+                                    <TextField label={t('Port')} type="number" value={settings.port} onChange={(e) => setSettings({ port: e.target.value })} fullWidth />
                                 </Grid>
                                 <Grid size={{ xs: 6, sm: 3 }} sx={{ display: 'flex', alignItems: 'center' }}>
                                     <FormControlLabel
                                         control={<Switch checked={Boolean(settings.tls)} onChange={(e) => handleTlsChange(e.target.checked)} />}
-                                        label="Use TLS"
+                                        label={t('Use TLS')}
                                     />
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
                                     <TextField
-                                        label="Username"
+                                        label={t('Username')}
                                         value={settings.username}
                                         onChange={(e) => setSettings({ username: e.target.value })}
                                         autoComplete="off"
@@ -358,7 +363,7 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                                     />
                                 </Grid>
                                 <Grid size={{ xs: 12, sm: 6 }}>
-                                    <SecretField label="Password" value={settings.password} saved={savedForType.hasPassword} onChange={(password) => setSettings({ password })} />
+                                    <SecretField label={t('Password')} value={settings.password} saved={savedForType.hasPassword} onChange={(password) => setSettings({ password })} />
                                 </Grid>
                             </>
                         )}
@@ -367,8 +372,10 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                             <FormControlLabel
                                 control={<Checkbox checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} disabled={wasDefault} />}
                                 label={wasDefault
-                                    ? `Default ${direction} account (make another account default to change it)`
-                                    : `Make this the default ${direction} account`}
+                                    ? (direction === 'inbound'
+                                        ? t('Default inbound account (make another account default to change it)')
+                                        : t('Default outbound account (make another account default to change it)'))
+                                    : (direction === 'inbound' ? t('Make this the default inbound account') : t('Make this the default outbound account'))}
                             />
                         </Grid>
                     </Grid>
@@ -377,9 +384,9 @@ export default function EmailAccountDialog({ open, direction, accountId = null, 
                 {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} disabled={Boolean(busy)}>Cancel</Button>
+                <Button onClick={onClose} disabled={Boolean(busy)}>{t('Cancel')}</Button>
                 <Button variant="contained" onClick={handleSave} disabled={Boolean(busy) || loading} startIcon={spinner('save', null)}>
-                    Save
+                    {t('Save')}
                 </Button>
             </DialogActions>
         </Dialog>

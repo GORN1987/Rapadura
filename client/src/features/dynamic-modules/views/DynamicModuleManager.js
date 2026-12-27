@@ -45,17 +45,18 @@ import ModuleActionsButton from '../components/module-actions/ModuleActionsButto
 import useListColumns from '../hooks/useListColumns';
 import { getLabelColumns } from '../utils/relatedRecordLabels';
 import api from '../../../api';
+import { fieldLabel, moduleLabel, t } from '../../../i18n';
 
 const OPERATORS = [
-    { value: 'equals', label: 'Equals (=)' },
-    { value: 'contains', label: 'Contains' },
-    { value: 'starts_with', label: 'Starts with' },
-    { value: 'ends_with', label: 'Ends with' },
-    { value: 'gt', label: 'Greater than (>)' },
-    { value: 'gte', label: 'Greater than or equal (>=)' },
-    { value: 'lt', label: 'Less than (<)' },
-    { value: 'lte', label: 'Less than or equal (<=)' },
-    { value: 'not_equals', label: 'Not equals (!=)' }
+    { value: 'equals', get label() { return t('Equals (=)'); } },
+    { value: 'contains', get label() { return t('Contains'); } },
+    { value: 'starts_with', get label() { return t('Starts with'); } },
+    { value: 'ends_with', get label() { return t('Ends with'); } },
+    { value: 'gt', get label() { return t('Greater than (>)'); } },
+    { value: 'gte', get label() { return t('Greater than or equal (>=)'); } },
+    { value: 'lt', get label() { return t('Less than (<)'); } },
+    { value: 'lte', get label() { return t('Less than or equal (<=)'); } },
+    { value: 'not_equals', get label() { return t('Not equals (!=)'); } }
 ];
 
 // `basePath` is the list URL (e.g. /modules/contacts); records open at `${basePath}/:recordId`, creation at `${basePath}/new`
@@ -114,18 +115,18 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
             if (typeof col === 'string') {
                 return { 
                     name: col, 
-                    label: col.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()), 
+                    label: fieldLabel(tableName, col), 
                     type: 'string' 
                 };
             }
             
             const fieldName = col.name || col.field || col.column_name || col.key || `col_${index}`;
-            const fieldLabel = col.headerName || col.label || col.title || col.header || col.displayName || fieldName;
+            const columnLabel = col.headerName || col.label || col.title || col.header || col.displayName || fieldName;
             
             return {
                 ...col,
                 name: fieldName,
-                label: fieldLabel,
+                label: columnLabel,
                 type: col.type || col.dataType || 'string'
             };
         });
@@ -174,6 +175,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
         } finally {
             setLoading(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [tableName, page, rowsPerPage, appliedFilters]);
 
     useEffect(() => {
@@ -253,19 +255,19 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
 
     const handleDeleteRecord = async (id) => {
         const confirmed = await dialogs.confirm({
-            title: 'Delete record?',
-            message: `Record #${id} will be permanently deleted. This cannot be undone.`,
-            confirmText: 'Delete',
+            title: t('Delete record?'),
+            message: t('Record #{id} will be permanently deleted. This cannot be undone.', { id }),
+            confirmText: t('Delete'),
             tone: 'danger'
         });
         if (!confirmed) return;
         try {
             await api.delete(`modules/${tableName}/record/${id}`);
-            dialogs.notify('Record deleted.');
+            dialogs.notify(t('Record deleted.'));
             fetchData();
         } catch (error) {
             console.error('Delete operation failed:', error);
-            dialogs.alert({ title: "Couldn't delete the record", message: error.response?.data?.message || 'Failed to delete record.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t delete the record'), message: error.response?.data?.message || t('Failed to delete record.'), tone: 'error' });
         }
     };
 
@@ -274,11 +276,11 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
             {/* Header Toolbar */}
             <Paper sx={{ p: { xs: 1.5, sm: 2 }, mb: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
                 <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="h5" sx={{ textTransform: 'capitalize', fontWeight: 600 }}>
-                        {tableName ? tableName.replace(/_/g, ' ') : 'Module Manager'}
+                    <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                        {tableName ? moduleLabel(tableName) : t('Module Manager')}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                        Showing total {totalRecords} records ({columns.length} columns defined)
+                        {t('Showing total {totalRecords} records ({count} columns defined)', { totalRecords, count: columns.length })}
                     </Typography>
                 </Box>
 
@@ -290,7 +292,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                         onClick={() => setShowFilters(!showFilters)}
                         sx={{ textTransform: 'none' }}
                     >
-                        Filters {appliedFilters.length > 0 && `(${appliedFilters.length})`}
+                        {appliedFilters.length > 0 ? t('Filters ({count})', { count: appliedFilters.length }) : t('Filters')}
                     </Button>
 
                     <ColumnPickerButton
@@ -318,13 +320,13 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                             startIcon={<BoltIcon />}
                             onClick={() => setLogicOpen(true)}
                             sx={{ textTransform: 'none' }}
-                            title="Configure the custom logic of this module"
+                            title={t('Configure the custom logic of this module')}
                         >
-                            Module Logic
+                            {t('Module Logic')}
                         </Button>
                     )}
 
-                    <IconButton onClick={fetchData} color="primary" title="Refresh table data">
+                    <IconButton onClick={fetchData} color="primary" title={t('Refresh table data')}>
                         <RefreshIcon />
                     </IconButton>
 
@@ -335,7 +337,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                             onClick={handleOpenCreateDrawer}
                             sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none', fontWeight: 600 }}
                         >
-                            Create {tableName ? tableName.replace(/_/g, ' ') : 'Record'}
+                            {t('Create {tableName}', { tableName: tableName ? moduleLabel(tableName) : t('Record') })}
                         </Button>
                     )}
                 </Box>
@@ -348,14 +350,14 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
             <Collapse in={showFilters}>
                 <Paper sx={{ p: { xs: 1.5, sm: 2 }, mb: { xs: 2, sm: 3 }, bgcolor: 'surface.subtle', border: (theme) => `1px solid ${theme.palette.divider}` }}>
                     <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600, color: 'text.primary' }}>
-                        Filter Records
+                        {t('Filter Records')}
                     </Typography>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} useFlexGap flexWrap="wrap">
                         <FormControl size="small" sx={{ minWidth: 180 }}>
-                            <InputLabel>Column</InputLabel>
+                            <InputLabel>{t('Column')}</InputLabel>
                             <Select
                                 value={filterColumn}
-                                label="Column"
+                                label={t('Column')}
                                 onChange={(e) => setFilterColumn(e.target.value)}
                             >
                                 {columns.filter((col) => !col.isVirtual).map((col) => (
@@ -367,10 +369,10 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                         </FormControl>
 
                         <FormControl size="small" sx={{ minWidth: 180 }}>
-                            <InputLabel>Operator</InputLabel>
+                            <InputLabel>{t('Operator')}</InputLabel>
                             <Select
                                 value={filterOperator}
-                                label="Operator"
+                                label={t('Operator')}
                                 onChange={(e) => setFilterOperator(e.target.value)}
                             >
                                 {OPERATORS.map((op) => (
@@ -383,7 +385,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
 
                         <TextField
                             size="small"
-                            label="Value"
+                            label={t('Value')}
                             variant="outlined"
                             value={filterValue}
                             onChange={(e) => setFilterValue(e.target.value)}
@@ -398,7 +400,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                             disabled={!filterColumn || !filterValue.trim()}
                             sx={{ textTransform: 'none', height: 40 }}
                         >
-                            Apply
+                            {t('Apply')}
                         </Button>
                     </Stack>
 
@@ -406,7 +408,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                     {appliedFilters.length > 0 && (
                         <Box sx={{ mt: 2, display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                             <Typography variant="caption" sx={{ fontWeight: 600, color: 'text.secondary' }}>
-                                Active Filters:
+                                {t('Active Filters:')}
                             </Typography>
                             {appliedFilters.map((filter, idx) => {
                                 const opLabel = OPERATORS.find(o => o.value === filter.operator)?.label || filter.operator;
@@ -428,7 +430,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                                 onClick={handleClearAllFilters}
                                 sx={{ textTransform: 'none', fontSize: '0.75rem' }}
                             >
-                                Clear All
+                                {t('Clear All')}
                             </Button>
                         </Box>
                     )}
@@ -444,7 +446,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                         </Box>
                     ) : records.length === 0 ? (
                         <Paper sx={{ py: 6, px: 2, textAlign: 'center', color: 'text.secondary' }}>
-                            No records found in module {tableName}.
+                            {t('No records found in module {tableName}.', { tableName: moduleLabel(tableName) })}
                         </Paper>
                     ) : (
                         records.map((row, rowIdx) => {
@@ -470,7 +472,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                             count={totalRecords}
                             rowsPerPage={rowsPerPage}
                             page={page}
-                            labelRowsPerPage="Per page:"
+                            labelRowsPerPage={t('Per page:')}
                             onPageChange={(e, newPage) => setPage(newPage)}
                             onRowsPerPageChange={(e) => {
                                 setRowsPerPage(parseInt(e.target.value, 10));
@@ -499,7 +501,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                             ) : records.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={Math.max(visibleColumns.length, 1) + 1} align="center" sx={{ py: 6, color: 'text.secondary' }}>
-                                        No records found in module {tableName}.
+                                        {t('No records found in module {tableName}.', { tableName: moduleLabel(tableName) })}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -579,7 +581,7 @@ const DynamicModuleManager = ({ tableName, basePath, userPermissions = { canEdit
                 <ModuleLogicDialog
                     open={logicOpen}
                     tableName={tableName}
-                    title={`Module Logic · ${tableName.replace(/_/g, ' ')}`}
+                    title={t('Module Logic · {tableName}', { tableName: moduleLabel(tableName) })}
                     onClose={() => setLogicOpen(false)}
                 />
             )}

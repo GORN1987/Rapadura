@@ -24,6 +24,7 @@ import {
     isTeamsField,
     isTextAreaField
 } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 /**
  * Renders the editable control matching the field's type.
@@ -97,7 +98,7 @@ export default function FieldInput({ tableName, col, value: rawValue, error, onC
                     onChange={(e) => onChange(e.target.value)}
                     onBlur={onBlur}
                 >
-                    {!col.isRequired && <MenuItem value=""><em>None</em></MenuItem>}
+                    {!col.isRequired && <MenuItem value=""><em>{t('None')}</em></MenuItem>}
                     {col.options.map((opt) => (
                         <MenuItem key={opt.value || opt} value={opt.value || opt}>
                             {opt.label || opt}
@@ -111,7 +112,7 @@ export default function FieldInput({ tableName, col, value: rawValue, error, onC
 
     const isTextArea = isTextAreaField(col);
     const isPassword = isPasswordField(col);
-    const passwordHint = 'Leave blank to keep the current password.';
+    const passwordHint = t('Leave blank to keep the current password.');
 
     return (
         <TextField

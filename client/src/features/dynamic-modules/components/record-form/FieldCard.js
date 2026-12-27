@@ -5,6 +5,7 @@ import LinkIcon from '@mui/icons-material/Link';
 import FieldInput from './FieldInput';
 import FieldDisplayValue from './FieldDisplayValue';
 import { isRelationshipField } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 /**
  * Card wrapping a single field. Shows the value in view mode and the input in edit mode.
@@ -60,7 +61,7 @@ export default function FieldCard({
                             {col.label || col.name.replace(/_/g, ' ')}
                         </Typography>
                         {canClickToEdit && (
-                            <Tooltip title={isRelationship ? 'Click to choose a linked record' : 'Click to edit field'}>
+                            <Tooltip title={isRelationship ? t('Click to choose a linked record') : t('Click to edit field')}>
                                 <EditIcon sx={{ fontSize: 14, color: 'action.active', opacity: 0.6 }} />
                             </Tooltip>
                         )}

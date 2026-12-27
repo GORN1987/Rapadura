@@ -3,6 +3,7 @@ const reportService = require('./reportService');
 const teamService = require('./teamService');
 const { hasModulePermission } = require('../middlewares/authorizeModule');
 const { SYSTEM_FIELDS } = require('./systemFields');
+const { t } = require('../i18n');
 
 /*
  * Record templates: HTML documents an admin writes for a module, filled with the values of one
@@ -137,12 +138,12 @@ class TemplateService {
         const moduleName = String(body.module_name || body.module || '').trim();
         const html = typeof body.body === 'string' ? body.body : '';
 
-        if (!name) fail('A template name is required.');
-        if (name.length > MAX_NAME_LENGTH) fail(`Template names can be at most ${MAX_NAME_LENGTH} characters.`);
-        if (!validateIdentifier(moduleName)) fail('Select the module the template belongs to.');
+        if (!name) fail(t('A template name is required.'));
+        if (name.length > MAX_NAME_LENGTH) fail(t('Template names can be at most {maxNameLength} characters.', { maxNameLength: MAX_NAME_LENGTH }));
+        if (!validateIdentifier(moduleName)) fail(t('Select the module the template belongs to.'));
 
         const modules = await executeQuery('SELECT 1 FROM registry_modules WHERE table_name = ?', [moduleName]);
-        if (!modules.length) fail(`Module "${moduleName}" does not exist.`);
+        if (!modules.length) fail(t('Module "{moduleName}" does not exist.', { moduleName }));
 
         return { name, moduleName, html };
     }
@@ -162,7 +163,7 @@ class TemplateService {
             `UPDATE ${TEMPLATES_TABLE} SET name = ?, module_name = ?, body = ? WHERE id = ?`,
             [name, moduleName, html, id]
         );
-        if (!result.affectedRows) fail('Template not found.', 404);
+        if (!result.affectedRows) fail(t('Template not found.'), 404);
     }
 
     async remove(id) {
@@ -188,10 +189,10 @@ class TemplateService {
      */
     async render(templateId, tableName, recordId, user) {
         const template = await this.get(templateId);
-        if (!template || template.module_name !== tableName) fail('Template not found.', 404);
+        if (!template || template.module_name !== tableName) fail(t('Template not found.'), 404);
 
         const id = Number(recordId);
-        if (!Number.isInteger(id) || id <= 0) fail('Invalid record ID.');
+        if (!Number.isInteger(id) || id <= 0) fail(t('Invalid record ID.'));
 
         const schema = await reportService.getReportSchema(tableName, user);
         const linksByKey = new Map(schema.links.map((link) => [link.key, link]));
@@ -220,7 +221,7 @@ class TemplateService {
             `SELECT ${baseSelect} FROM ${quote(tableName)} \`t0\` WHERE \`t0\`.\`id\` = ?${access ? ` AND ${access.sql}` : ''}`,
             [id, ...(access ? access.params : [])]
         );
-        if (!baseRows.length) fail('Record not found.', 404);
+        if (!baseRows.length) fail(t('Record not found.'), 404);
 
         const values = new Map(); // token (lowercase) -> array of raw values
         baseFields.forEach((f) => values.set(f.name.toLowerCase(), [baseRows[0][f.name]]));
@@ -247,7 +248,7 @@ class TemplateService {
         const formatValue = (source, descriptor, raw) => {
             if (isEmpty(raw)) return '';
             if (descriptor.kind === 'date') return formatDate(raw);
-            if (descriptor.kind === 'boolean') return raw === true || Number(raw) === 1 || raw === 'true' ? 'Yes' : 'No';
+            if (descriptor.kind === 'boolean') return raw === true || Number(raw) === 1 || raw === 'true' ? t('Yes') : t('No');
             if (descriptor.kind === 'reference') {
                 return referenceLabels.get(`${source}.${descriptor.name}:${raw}`.toLowerCase()) || `#${raw}`;
             }

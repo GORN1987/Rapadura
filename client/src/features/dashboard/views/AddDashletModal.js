@@ -8,6 +8,7 @@ import {
 import BlockIcon from '@mui/icons-material/Block';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import api from '../../../api'; // Adjust path to your API utility
+import { fieldLabel, t } from '../../../i18n';
 
 export default function AddDashletModal({ open, onClose, onSave, initialData }) {
     const isEditMode = Boolean(initialData);
@@ -142,23 +143,23 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontWeight: 700 }}>
-                {isEditMode ? 'Edit Dashlet Configuration' : 'Add Dynamic Module Dashlet'}
+                {isEditMode ? t('Edit Dashlet Configuration') : t('Add Dynamic Module Dashlet')}
             </DialogTitle>
             <DialogContent dividers>
                 <Stack spacing={3}>
                     <TextField
-                        label="Dashlet Title"
+                        label={t('Dashlet Title')}
                         fullWidth
                         value={title}
                         onChange={(e) => setTitle(e.target.value)}
-                        placeholder="e.g. Active VIP Accounts"
+                        placeholder={t('e.g. Active VIP Accounts')}
                     />
 
                     <FormControl fullWidth>
-                        <InputLabel>Select Dynamic Module</InputLabel>
+                        <InputLabel>{t('Select Dynamic Module')}</InputLabel>
                         <Select
                             value={selectedModule}
-                            label="Select Dynamic Module"
+                            label={t('Select Dynamic Module')}
                             onChange={(e) => handleModuleChange(e.target.value)}
                         >
                             {modules.map((m) => (
@@ -175,12 +176,12 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
                         <>
                             {/* Single Combo Box with Inline Badges & Exclusion Toggle */}
                             <FormControl fullWidth>
-                                <InputLabel>Display & Exclude Columns</InputLabel>
+                                <InputLabel>{t('Display & Exclude Columns')}</InputLabel>
                                 <Select
                                     multiple
                                     value={configuredKeys}
                                     onChange={() => {}} // Badges and MenuItems manage state directly
-                                    input={<OutlinedInput label="Display & Exclude Columns" />}
+                                    input={<OutlinedInput label={t('Display & Exclude Columns')} />}
                                     renderValue={(selectedKeys) => (
                                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
                                             {selectedKeys.map((colName) => {
@@ -190,15 +191,15 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
                                                 return (
                                                     <Tooltip 
                                                         key={colName} 
-                                                        title={isExcluded ? "Excluded (Click icon to remove)" : "Included (Click icon to exclude)"}
+                                                        title={isExcluded ? t('Excluded (Click icon to remove)') : t('Included (Click icon to exclude)')}
                                                     >
                                                         <Chip
                                                             label={
                                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                                                                    <span>{colName.toUpperCase()}</span>
+                                                                    <span>{fieldLabel(selectedModule, colName).toUpperCase()}</span>
                                                                     {isExcluded ? (
                                                                         <Typography variant="caption" sx={{ fontSize: '0.65rem', fontWeight: 700 }}>
-                                                                            [EXCLUDED]
+                                                                            {t('[EXCLUDED]')}
                                                                         </Typography>
                                                                     ) : null}
                                                                 </Box>
@@ -240,7 +241,7 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
                                                 
                                                 {status && (
                                                     <Chip 
-                                                        label={status.toUpperCase()} 
+                                                        label={(status === 'excluded' ? t('Excluded') : t('Included')).toUpperCase()} 
                                                         size="small" 
                                                         color={isExcluded ? "error" : "primary"}
                                                         variant="outlined"
@@ -255,39 +256,39 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
                             {/* Optional Module Data Filter */}
                             <Box sx={{ p: 2, border: (theme) => `1px solid ${theme.palette.divider}`, borderRadius: 2, bgcolor: 'surface.subtle' }}>
                                 <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1.5 }}>
-                                    Module Data Filter (Optional)
+                                    {t('Module Data Filter (Optional)')}
                                 </Typography>
                                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                                     <FormControl size="small" sx={{ minWidth: 130 }}>
-                                        <InputLabel>Field</InputLabel>
+                                        <InputLabel>{t('Field')}</InputLabel>
                                         <Select
                                             value={filterField}
-                                            label="Field"
+                                            label={t('Field')}
                                             onChange={(e) => setFilterField(e.target.value)}
                                         >
                                             {moduleFields.map(f => (
-                                                <MenuItem key={f.name} value={f.name}>{f.name.toUpperCase()}</MenuItem>
+                                                <MenuItem key={f.name} value={f.name}>{(f.label || f.name).toUpperCase()}</MenuItem>
                                             ))}
                                         </Select>
                                     </FormControl>
 
                                     <FormControl size="small" sx={{ minWidth: 90 }}>
-                                        <InputLabel>Op</InputLabel>
+                                        <InputLabel>{t('Op')}</InputLabel>
                                         <Select
                                             value={filterOperator}
-                                            label="Op"
+                                            label={t('Op')}
                                             onChange={(e) => setFilterOperator(e.target.value)}
                                             disabled={!filterField}
                                         >
                                             <MenuItem value="=">=</MenuItem>
                                             <MenuItem value="!=">!=</MenuItem>
-                                            <MenuItem value="LIKE">Contains</MenuItem>
+                                            <MenuItem value="LIKE">{t('Contains')}</MenuItem>
                                         </Select>
                                     </FormControl>
 
                                     <TextField
                                         size="small"
-                                        label="Value"
+                                        label={t('Value')}
                                         value={filterValue}
                                         onChange={(e) => setFilterValue(e.target.value)}
                                         disabled={!filterField}
@@ -300,13 +301,13 @@ export default function AddDashletModal({ open, onClose, onSave, initialData }) 
                 </Stack>
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2 }}>
-                <Button onClick={onClose} color="inherit">Cancel</Button>
+                <Button onClick={onClose} color="inherit">{t('Cancel')}</Button>
                 <Button 
                     onClick={handleFormSubmit} 
                     variant="contained" 
                     disabled={!title || !selectedModule}
                 >
-                    {isEditMode ? 'Update Dashlet' : 'Create Dashlet'}
+                    {isEditMode ? t('Update Dashlet') : t('Create Dashlet')}
                 </Button>
             </DialogActions>
         </Dialog>

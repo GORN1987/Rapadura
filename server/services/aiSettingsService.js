@@ -1,5 +1,6 @@
 const { executeQuery } = require('../db');
 const ollamaService = require('./ollamaService');
+const { t } = require('../i18n');
 
 /*
  * Admin settings of the AI features: the Ollama server, the model the email and document AI searches
@@ -87,22 +88,22 @@ class AiSettingsService {
         ollamaUrl, model, visionModel, maxChars, agentEnabled = true, agentName, agentAvatar, agentModel
     } = {}) {
         const url = ollamaService.normalizeUrl(ollamaUrl);
-        if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new AiSettingsError('Enter the Ollama server address, e.g. http://localhost:11434.');
+        if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new AiSettingsError(t('Enter the Ollama server address, e.g. http://localhost:11434.'));
         const modelName = String(model || '').trim();
-        if (!modelName) throw new AiSettingsError('Choose the model to use.');
-        if (modelName.length > 255) throw new AiSettingsError('The model name is too long.');
+        if (!modelName) throw new AiSettingsError(t('Choose the model to use.'));
+        if (modelName.length > 255) throw new AiSettingsError(t('The model name is too long.'));
         const visionModelName = String(visionModel || '').trim();
-        if (visionModelName.length > 255) throw new AiSettingsError('The vision model name is too long.');
+        if (visionModelName.length > 255) throw new AiSettingsError(t('The vision model name is too long.'));
         const chars = Number(maxChars ?? DEFAULT_SETTINGS.maxChars);
         if (!Number.isInteger(chars) || chars < 500 || chars > 50000) {
-            throw new AiSettingsError('Send between 500 and 50000 characters of each email or document.');
+            throw new AiSettingsError(t('Send between 500 and 50000 characters of each email or document.'));
         }
         const name = String(agentName || '').trim() || DEFAULT_SETTINGS.agentName;
-        if (name.length > 100) throw new AiSettingsError('Keep the assistant\'s name under 100 characters.');
+        if (name.length > 100) throw new AiSettingsError(t('Keep the assistant\'s name under 100 characters.'));
         const avatar = String(agentAvatar || '').trim() || DEFAULT_SETTINGS.agentAvatar;
-        if (!isValidAvatar(avatar)) throw new AiSettingsError('Choose one of the avatars, or upload an image.');
+        if (!isValidAvatar(avatar)) throw new AiSettingsError(t('Choose one of the avatars, or upload an image.'));
         const agentModelName = String(agentModel || '').trim();
-        if (agentModelName.length > 255) throw new AiSettingsError('The assistant model name is too long.');
+        if (agentModelName.length > 255) throw new AiSettingsError(t('The assistant model name is too long.'));
 
         await executeQuery(
             `INSERT INTO \`${SETTINGS_TABLE}\`

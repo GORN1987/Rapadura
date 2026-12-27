@@ -9,19 +9,20 @@ import {
     AddCircleOutline as CreateIcon,
     EditNote as EditIcon
 } from '@mui/icons-material';
+import { t } from '../../i18n';
 
 // Refactored Core utilities to fit under Admin Configuration with icons and descriptions
 const adminItems = [
     { 
         id: 'EmailList', 
-        name: 'Email List', 
-        desc: 'View, organize, and inspect processed emails', 
+        get name() { return t('Email List'); }, 
+        get desc() { return t('View, organize, and inspect processed emails'); }, 
         icon: <EmailIcon color="action" /> 
     },
     { 
         id: 'SettingsSync', 
-        name: 'Settings & Sync', 
-        desc: 'Manage IMAP accounts and automation schedules', 
+        get name() { return t('Settings & Sync'); }, 
+        get desc() { return t('Manage IMAP accounts and automation schedules'); }, 
         icon: <SyncIcon color="action" /> 
     }
 ];
@@ -38,14 +39,14 @@ function Sidebar({ activeView, setActiveView, dynamicModules = [] }) {
         >
             <Box p={2} textAlign="center" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1 }}>
                 <AdminIcon color="primary" />
-                <Typography variant="h6" color="primary" fontWeight="700">Rapadura CRM</Typography>
+                <Typography variant="h6" color="primary" fontWeight="700">{t('Rapadura CRM')}</Typography>
             </Box>
             <Divider />
             
             {/* --- ADMIN CONFIGURATION --- */}
             <List>
                 <Typography variant="caption" sx={{ px: 2, fontWeight: 700, color: 'text.secondary', letterSpacing: '0.5px' }}>
-                    ADMIN CONFIGURATION
+                    {t('ADMIN CONFIGURATION')}
                 </Typography>
                 {adminItems.map((item) => (
                     <ListItem key={item.id} disablePadding>
@@ -73,7 +74,7 @@ function Sidebar({ activeView, setActiveView, dynamicModules = [] }) {
             {/* --- MODULE MANAGEMENT --- */}
             <List>
                 <Typography variant="caption" sx={{ px: 2, fontWeight: 700, color: 'text.secondary', letterSpacing: '0.5px' }}>
-                    MODULE MANAGEMENT
+                    {t('MODULE MANAGEMENT')}
                 </Typography>
                 
                 {/* Unified action option to create/edit custom layouts */}
@@ -87,8 +88,8 @@ function Sidebar({ activeView, setActiveView, dynamicModules = [] }) {
                             <ModuleMgmtIcon color="secondary" />
                         </ListItemIcon>
                         <ListItemText 
-                            primary="Module Builder" 
-                            secondary="Create a new template or modify schema models"
+                            primary={t('Module Builder')} 
+                            secondary={t('Create a new template or modify schema models')}
                             primaryTypographyProps={{ variant: 'body1', fontWeight: 500 }}
                             secondaryTypographyProps={{ variant: 'caption', color: 'text.secondary' }}
                         />
@@ -101,11 +102,11 @@ function Sidebar({ activeView, setActiveView, dynamicModules = [] }) {
             {/* --- DYNAMIC MODULES INSTANCES --- */}
             <List>
                 <Typography variant="caption" sx={{ px: 2, fontWeight: 700, color: 'text.secondary', letterSpacing: '0.5px' }}>
-                    ACTIVE LIVE MODULES
+                    {t('ACTIVE LIVE MODULES')}
                 </Typography>
                 {dynamicModules.length === 0 ? (
                     <Typography variant="body2" sx={{ px: 2, py: 1, color: 'text.disabled', fontStyle: 'italic' }}>
-                        No live custom modules
+                        {t('No live custom modules')}
                     </Typography>
                 ) : (
                     dynamicModules.map((mod) => (

@@ -1,4 +1,5 @@
 const valueListService = require('../services/valueListService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof valueListService.ValueListError) {
@@ -15,7 +16,7 @@ class ValueListController {
             const lists = await valueListService.list();
             return res.json({ success: true, lists });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch lists');
+            return sendError(res, error, t('Failed to fetch lists'));
         }
     }
 
@@ -23,10 +24,10 @@ class ValueListController {
     async get(req, res) {
         try {
             const list = await valueListService.get(req.params.id);
-            if (!list) return res.status(404).json({ success: false, message: 'List not found' });
+            if (!list) return res.status(404).json({ success: false, message: t('List not found') });
             return res.json({ success: true, list });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch list');
+            return sendError(res, error, t('Failed to fetch list'));
         }
     }
 
@@ -36,7 +37,7 @@ class ValueListController {
             const id = await valueListService.create(req.body);
             return res.status(201).json({ success: true, id });
         } catch (error) {
-            return sendError(res, error, 'Failed to save list');
+            return sendError(res, error, t('Failed to save list'));
         }
     }
 
@@ -45,7 +46,7 @@ class ValueListController {
             await valueListService.update(req.params.id, req.body);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update list');
+            return sendError(res, error, t('Failed to update list'));
         }
     }
 
@@ -54,7 +55,7 @@ class ValueListController {
             await valueListService.remove(req.params.id);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete list');
+            return sendError(res, error, t('Failed to delete list'));
         }
     }
 }

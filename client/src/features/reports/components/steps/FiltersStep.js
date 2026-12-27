@@ -9,21 +9,25 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import SourceFieldSelect from '../SourceFieldSelect';
 import {
-    BASE_SOURCE, MAX_FILTER_DEPTH, VALUELESS_OPERATORS, emptyFilterGroup, fieldLabel, findField, operatorLabel
+    BASE_SOURCE, MAX_FILTER_DEPTH, VALUELESS_OPERATORS, emptyFilterGroup, fieldLabel, findField, operatorLabel, optionLabel
 } from '../../utils/reportDefinition';
+import { t } from '../../../../i18n';
 
 const INPUT_TYPES = { number: 'number', id: 'number', reference: 'number', date: 'date' };
 
 const LOGIC_HELP = {
-    AND: 'all of the following',
-    OR: 'any of the following'
+    get AND() { return t('all of the following'); },
+    get OR() { return t('any of the following'); }
 };
+
+// List fields are compared with an item picked from their list; "contains" and the like take any text
+const picksOption = (field, operator) => Boolean(field?.options) && ['equals', 'not_equals'].includes(operator);
 
 export const describeFilter = (sources, filter) => {
     const { field } = findField(sources, filter.source, filter.field);
     const subject = fieldLabel(sources, filter.source, filter.field);
     const verb = operatorLabel(filter.operator, field?.kind);
-    return VALUELESS_OPERATORS.includes(filter.operator) ? `${subject} ${verb}` : `${subject} ${verb} "${filter.value}"`;
+    return VALUELESS_OPERATORS.includes(filter.operator) ? `${subject} ${verb}` : `${subject} ${verb} "${picksOption(field, filter.operator) ? optionLabel(field.options, filter.value) : filter.value}"`;
 };
 
 // Immutable update of the node at `path` (list of child indexes from the root group)
@@ -46,6 +50,7 @@ function FilterDraft({ sources, onAdd, onCancel }) {
 
     const draftField = findField(sources, draft.source, draft.field).field;
     const needsValue = draft.operator && !VALUELESS_OPERATORS.includes(draft.operator);
+    const isPicking = picksOption(draftField, draft.operator);
     const canAdd = Boolean(draftField && draft.operator) && (!needsValue || String(draft.value).trim() !== '');
 
     const handleFieldChange = ({ source, field }) => {
@@ -69,11 +74,14 @@ function FilterDraft({ sources, onAdd, onCancel }) {
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', p: 1.5, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 1 }}>
             <SourceFieldSelect sources={sources} source={draft.source} field={draft.field} onChange={handleFieldChange} />
             <FormControl size="small" sx={{ minWidth: 190 }} disabled={!draftField}>
-                <InputLabel>Condition</InputLabel>
+                <InputLabel>{t('Condition')}</InputLabel>
                 <Select
                     value={draftField?.operators.includes(draft.operator) ? draft.operator : ''}
-                    label="Condition"
-                    onChange={(e) => setDraft((prev) => ({ ...prev, operator: e.target.value }))}
+                    label={t('Condition')}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, operator: e.target.value,
+                        // An item's key and typed text don't mix
+                        value: picksOption(draftField, e.target.value) === isPicking ? prev.value : ''
+                    }))}
                 >
                     {(draftField?.operators || []).map((op) => (
                         <MenuItem key={op} value={op}>{operatorLabel(op, draftField?.kind)}</MenuItem>
@@ -83,17 +91,20 @@ function FilterDraft({ sources, onAdd, onCancel }) {
             {needsValue && (
                 <TextField
                     size="small"
-                    label="Value"
+                    select={isPicking}
+                    label={t('Value')}
                     type={INPUT_TYPES[draftField?.kind] || 'text'}
                     value={draft.value}
                     onChange={(e) => setDraft((prev) => ({ ...prev, value: e.target.value }))}
                     onKeyDown={(e) => { if (e.key === 'Enter') handleAdd(); }}
                     slotProps={{ inputLabel: { shrink: true } }}
                     sx={{ minWidth: 180 }}
-                />
+                >
+                    {isPicking ? draftField.options.map(({ value, label }) => <MenuItem key={value} value={value}>{label}</MenuItem>) : null}
+                </TextField>
             )}
-            <Button variant="contained" size="small" onClick={handleAdd} disabled={!canAdd}>Add</Button>
-            <IconButton size="small" onClick={onCancel} title="Close"><CloseIcon fontSize="small" /></IconButton>
+            <Button variant="contained" size="small" onClick={handleAdd} disabled={!canAdd}>{t('Add')}</Button>
+            <IconButton size="small" onClick={onCancel} title={t('Close')}><CloseIcon fontSize="small" /></IconButton>
         </Box>
     );
 }
@@ -102,9 +113,9 @@ function FilterDraft({ sources, onAdd, onCancel }) {
 function LogicConnector({ logic, onToggle }) {
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', pl: 2 }}>
-            <Tooltip title={`Click to switch every operator of this group to ${logic === 'AND' ? 'OR' : 'AND'}`}>
+            <Tooltip title={logic === 'AND' ? t('Click to switch every operator of this group to OR') : t('Click to switch every operator of this group to AND')}>
                 <Chip
-                    label={logic}
+                    label={t(logic)}
                     size="small"
                     color={logic === 'AND' ? 'primary' : 'warning'}
                     onClick={onToggle}
@@ -140,15 +151,15 @@ function FilterGroup({ group, path, sources, onChange, onRemove }) {
             }}
         >
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                <Typography variant="body2">Match</Typography>
+                <Typography variant="body2">{t('Match')}</Typography>
                 <ToggleButtonGroup size="small" exclusive value={group.logic} onChange={(e, logic) => setLogic(logic)}>
-                    <ToggleButton value="AND">AND</ToggleButton>
-                    <ToggleButton value="OR">OR</ToggleButton>
+                    <ToggleButton value="AND">{t('AND')}</ToggleButton>
+                    <ToggleButton value="OR">{t('OR')}</ToggleButton>
                 </ToggleButtonGroup>
                 <Typography variant="body2" color="text.secondary">{LOGIC_HELP[group.logic]}</Typography>
                 <Box sx={{ flex: 1 }} />
                 <Button size="small" startIcon={<AddIcon />} onClick={() => setAdding(true)} disabled={adding}>
-                    Filter
+                    {t('Filter')}
                 </Button>
                 <Button
                     size="small"
@@ -156,10 +167,10 @@ function FilterGroup({ group, path, sources, onChange, onRemove }) {
                     onClick={() => addChild(emptyFilterGroup(group.logic === 'AND' ? 'OR' : 'AND'))}
                     disabled={depth >= MAX_FILTER_DEPTH - 1}
                 >
-                    Group
+                    {t('Group')}
                 </Button>
                 {!isRoot && (
-                    <IconButton size="small" color="error" onClick={() => onRemove(path)} title="Remove group">
+                    <IconButton size="small" color="error" onClick={() => onRemove(path)} title={t('Remove group')}>
                         <DeleteIcon fontSize="small" />
                     </IconButton>
                 )}
@@ -167,7 +178,7 @@ function FilterGroup({ group, path, sources, onChange, onRemove }) {
 
             {group.children.length === 0 && !adding && (
                 <Typography variant="body2" color="text.secondary" sx={{ py: 1, pl: 1 }}>
-                    {isRoot ? 'No filters: every accessible record is included.' : 'Empty group: add a filter or remove it.'}
+                    {isRoot ? t('No filters: every accessible record is included.') : t('Empty group: add a filter or remove it.')}
                 </Typography>
             )}
 
@@ -189,9 +200,9 @@ function FilterGroup({ group, path, sources, onChange, onRemove }) {
                             >
                                 <Typography variant="body2" sx={{ flex: 1 }}>{describeFilter(sources, child)}</Typography>
                                 {!findField(sources, child.source, child.field).field && (
-                                    <Chip label="Unavailable" color="error" size="small" />
+                                    <Chip label={t('Unavailable')} color="error" size="small" />
                                 )}
-                                <IconButton size="small" onClick={() => onRemove(childPath)} title="Remove filter">
+                                <IconButton size="small" onClick={() => onRemove(childPath)} title={t('Remove filter')}>
                                     <CloseIcon fontSize="small" />
                                 </IconButton>
                             </Box>
@@ -219,8 +230,7 @@ export default function FiltersStep({ definition, sources, onFiltersChange }) {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Typography variant="body2" color="text.secondary">
-                Optional. Use groups to combine AND and OR, e.g. Status is "Open" AND (Amount &gt; 100 OR Priority is "High").
-                A filter on a related module keeps the records that have at least one related record matching it.
+                {t('Optional. Use groups to combine AND and OR, e.g. Status is "Open" AND (Amount > 100 OR Priority is "High"). A filter on a related module keeps the records that have at least one related record matching it.')}
             </Typography>
             <FilterGroup group={root} path={[]} sources={sources} onChange={handleChange} onRemove={handleRemove} />
         </Box>

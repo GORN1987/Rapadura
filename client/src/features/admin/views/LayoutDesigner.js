@@ -24,6 +24,7 @@ import api from '../../../api';
 import { getAvailableViewsForModule } from '../../dynamic-modules/utils/moduleViews';
 import { hasMobileLayout } from '../../dynamic-modules/utils/layoutParser';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { fieldLabel, rich, t } from '../../../i18n';
 
 const DEFAULT_TAB_TITLE = 'General Information';
 
@@ -40,20 +41,20 @@ const desktopToMobileTabs = (desktopTabs) => cloneTabs(desktopTabs).map((tab) =>
     : [{ width: '100%', fields: (tab.columns || []).flatMap((col) => col.fields || []) }]
 }));
 
-const DEVICE_LABELS = { desktop: 'Desktop', mobile: 'Mobile' };
+const DEVICE_LABELS = { get desktop() { return t('Desktop'); }, get mobile() { return t('Mobile'); } };
 
 function FieldRow({ name, isFirst, isLast, onMoveUp, onMoveDown, onRemove }) {
   return (
     <Paper variant="outlined" sx={{ p: '6px 12px', mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
       <Typography variant="body2" fontWeight="500" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>{name}</Typography>
       <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-        <IconButton size="small" disabled={isFirst} onClick={onMoveUp} aria-label={`Move ${name} up`}>
+        <IconButton size="small" disabled={isFirst} onClick={onMoveUp} aria-label={t('Move {name} up', { name })}>
           <ArrowUpwardIcon fontSize="inherit" />
         </IconButton>
-        <IconButton size="small" disabled={isLast} onClick={onMoveDown} aria-label={`Move ${name} down`}>
+        <IconButton size="small" disabled={isLast} onClick={onMoveDown} aria-label={t('Move {name} down', { name })}>
           <ArrowDownwardIcon fontSize="inherit" />
         </IconButton>
-        <IconButton size="small" color="error" onClick={onRemove} aria-label={`Remove ${name}`}>
+        <IconButton size="small" color="error" onClick={onRemove} aria-label={t('Remove {name}', { name })}>
           <DeleteIcon fontSize="inherit" />
         </IconButton>
       </Stack>
@@ -61,7 +62,7 @@ function FieldRow({ name, isFirst, isLast, onMoveUp, onMoveDown, onRemove }) {
   );
 }
 
-function AddFieldSelect({ availableFields, onAdd }) {
+function AddFieldSelect({ tableName, availableFields, onAdd }) {
   return (
     <Select
       displayEmpty
@@ -71,9 +72,9 @@ function AddFieldSelect({ availableFields, onAdd }) {
       onChange={(e) => onAdd(e.target.value)}
       sx={{ height: 36 }}
     >
-      <MenuItem value="" disabled>Add Field...</MenuItem>
+      <MenuItem value="" disabled>{t('Add Field...')}</MenuItem>
       {availableFields.map(dbCol => (
-        <MenuItem key={dbCol.name} value={dbCol.name}>{dbCol.name}</MenuItem>
+        <MenuItem key={dbCol.name} value={dbCol.name}>{fieldLabel(tableName, dbCol.name)}</MenuItem>
       ))}
     </Select>
   );
@@ -186,9 +187,9 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
 
   const handleRemoveMobileLayout = async () => {
     const confirmed = await dialogs.confirm({
-      title: 'Remove the mobile layout?',
-      message: 'Phones will show the desktop layout stacked into a single column. The change applies when you save.',
-      confirmText: 'Remove',
+      title: t('Remove the mobile layout?'),
+      message: t('Phones will show the desktop layout stacked into a single column. The change applies when you save.'),
+      confirmText: t('Remove'),
       tone: 'danger'
     });
     if (!confirmed) return;
@@ -198,7 +199,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
 
   // Tab operations (Form Designer)
   const handleAddTab = () => {
-    const tab = newTab(`New Tab ${layoutTabs.length + 1}`, isMobileView ? [{ width: '100%', fields: [] }] : []);
+    const tab = newTab(t('New Tab {count}', { count: layoutTabs.length + 1 }), isMobileView ? [{ width: '100%', fields: [] }] : []);
     setLayoutTabs([...cloneTabs(layoutTabs), tab]);
     setActiveConfigTab(layoutTabs.length);
   };
@@ -316,19 +317,19 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
       if (layouts.mobile.length > 0) payload.mobileTabs = layouts.mobile;
 
       await api.post(`modules/${tableName}/layout-config`, payload);
-      dialogs.notify('Layout and list view saved.');
+      dialogs.notify(t('Layout and list view saved.'));
       if (onClose) onClose();
     } catch (err) {
       console.error('Failed to save layout arrangement:', err);
       dialogs.alert({
-        title: "Couldn't save the layout",
-        message: err.response?.data?.message || 'Failed to save layout setup.',
+        title: t('Couldn\'t save the layout'),
+        message: err.response?.data?.message || t('Failed to save layout setup.'),
         tone: 'error'
       });
     }
   };
 
-  if (loading) return <Typography sx={{ p: 4 }}>Loading configurations...</Typography>;
+  if (loading) return <Typography sx={{ p: 4 }}>{t('Loading configurations...')}</Typography>;
 
   const mappedFieldsSet = getMappedFields();
   const availableFields = columns.filter(col => !mappedFieldsSet.has(col.name.toLowerCase()));
@@ -341,15 +342,15 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
   const renderDesktopColumns = () => (
     <>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-        <Typography variant="subtitle1" fontWeight="bold">Grid Column Containers</Typography>
+        <Typography variant="subtitle1" fontWeight="bold">{t('Grid Column Containers')}</Typography>
         <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={handleAddGridColumn} sx={{ textTransform: 'none' }}>
-          Add Grid Column Container
+          {t('Add Grid Column Container')}
         </Button>
       </Box>
 
       {(currentTabConfig.columns || []).length === 0 ? (
         <Box sx={{ p: { xs: 2, sm: 4 }, border: (theme) => `2px dashed ${theme.palette.divider}`, borderRadius: '8px', textAlign: 'center', color: 'text.secondary' }}>
-          No Grid Containers added. Click "Add Grid Column Container" to start adding columns inside this tab.
+          {t('No Grid Containers added. Click "Add Grid Column Container" to start adding columns inside this tab.')}
         </Box>
       ) : (
         <Grid container spacing={3}>
@@ -359,7 +360,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                 <CardContent>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                     <Stack direction="row" spacing={1} alignItems="center">
-                      <Typography variant="body2" color="text.secondary">Width:</Typography>
+                      <Typography variant="body2" color="text.secondary">{t('Width:')}</Typography>
                       <Select
                         size="small"
                         value={colContainer.width || '50%'}
@@ -372,7 +373,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                         <MenuItem value="100%">100%</MenuItem>
                       </Select>
                     </Stack>
-                    <IconButton color="error" size="small" onClick={() => handleDeleteGridColumn(colIdx)} aria-label="Delete column container">
+                    <IconButton color="error" size="small" onClick={() => handleDeleteGridColumn(colIdx)} aria-label={t('Delete column container')}>
                       <DeleteIcon fontSize="small" />
                     </IconButton>
                   </Box>
@@ -381,7 +382,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                     {(colContainer.fields || []).map((fName, fIdx) => (
                       <FieldRow
                         key={fName}
-                        name={fName}
+                        name={fieldLabel(tableName, fName)}
                         isFirst={fIdx === 0}
                         isLast={fIdx === colContainer.fields.length - 1}
                         onMoveUp={() => handleMoveField(colIdx, fIdx, 'up')}
@@ -391,7 +392,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                     ))}
                   </Box>
 
-                  <AddFieldSelect availableFields={availableFields} onAdd={(name) => handleAddFieldToColumn(colIdx, name)} />
+                  <AddFieldSelect tableName={tableName} availableFields={availableFields} onAdd={(name) => handleAddFieldToColumn(colIdx, name)} />
                 </CardContent>
               </Card>
             </Grid>
@@ -418,22 +419,22 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
           }}
         >
           <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 0.5 }}>
-            Fields on this tab
+            {t('Fields on this tab')}
           </Typography>
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1.5 }}>
-            Shown full width, top to bottom, in this order.
+            {t('Shown full width, top to bottom, in this order.')}
           </Typography>
 
           <Box sx={{ minHeight: 120, p: 1.5, border: (theme) => `1px dashed ${theme.palette.divider}`, borderRadius: '12px', bgcolor: 'surface.subtle', mb: 2 }}>
             {fields.length === 0 && (
               <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 3 }}>
-                No fields yet. Add the first one below.
+                {t('No fields yet. Add the first one below.')}
               </Typography>
             )}
             {fields.map((fName, fIdx) => (
               <FieldRow
                 key={fName}
-                name={fName}
+                name={fieldLabel(tableName, fName)}
                 isFirst={fIdx === 0}
                 isLast={fIdx === fields.length - 1}
                 onMoveUp={() => handleMoveField(0, fIdx, 'up')}
@@ -443,7 +444,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
             ))}
           </Box>
 
-          <AddFieldSelect availableFields={availableFields} onAdd={(name) => handleAddFieldToColumn(0, name)} />
+          <AddFieldSelect tableName={tableName} availableFields={availableFields} onAdd={(name) => handleAddFieldToColumn(0, name)} />
         </Box>
       </Box>
     );
@@ -454,13 +455,13 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
 
       {/* Top Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, flexWrap: 'wrap', mb: 3 }}>
-        <Typography variant="h6" fontWeight="bold">Module Layout Designer</Typography>
+        <Typography variant="h6" fontWeight="bold">{t('Module Layout Designer')}</Typography>
         <Stack direction="row" spacing={1.5} sx={{ ml: 'auto' }}>
           <Button variant="outlined" color="inherit" startIcon={<CloseIcon />} onClick={onClose} sx={{ textTransform: 'none' }}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button variant="contained" color="primary" startIcon={<SaveIcon />} onClick={handleSaveLayout} sx={{ textTransform: 'none', bgcolor: 'primary.main' }}>
-            Save Configuration
+            {t('Save Configuration')}
           </Button>
         </Stack>
       </Box>
@@ -468,8 +469,8 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
       {/* Primary Designer Mode Switcher */}
       <Box sx={{ borderBottom: 2, borderColor: 'divider', mb: 3 }}>
         <Tabs value={activeModeTab} onChange={(e, val) => setActiveModeTab(val)}>
-          <Tab icon={<DashboardIcon />} iconPosition="start" label="Form Layout & Tabs" sx={{ textTransform: 'none', fontWeight: 'bold' }} />
-          <Tab icon={<ViewColumnIcon />} iconPosition="start" label="List View Table Columns" sx={{ textTransform: 'none', fontWeight: 'bold' }} />
+          <Tab icon={<DashboardIcon />} iconPosition="start" label={t('Form Layout & Tabs')} sx={{ textTransform: 'none', fontWeight: 'bold' }} />
+          <Tab icon={<ViewColumnIcon />} iconPosition="start" label={t('List View Table Columns')} sx={{ textTransform: 'none', fontWeight: 'bold' }} />
         </Tabs>
       </Box>
 
@@ -483,7 +484,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
               exclusive
               size="small"
               onChange={handleDeviceChange}
-              aria-label="Layout view"
+              aria-label={t('Layout view')}
             >
               <ToggleButton value="desktop" sx={{ textTransform: 'none', gap: 1, px: 2 }}>
                 <DesktopIcon fontSize="small" /> {DEVICE_LABELS.desktop}
@@ -491,14 +492,14 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
               <ToggleButton value="mobile" sx={{ textTransform: 'none', gap: 1, px: 2 }}>
                 <PhoneIcon fontSize="small" /> {DEVICE_LABELS.mobile}
                 {layouts.mobile.length === 0 && (
-                  <Chip label="Not set" size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
+                  <Chip label={t('Not set')} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
                 )}
               </ToggleButton>
             </ToggleButtonGroup>
             <Typography variant="body2" color="text.secondary" sx={{ flex: '1 1 240px' }}>
               {isMobileView
-                ? 'Used on phones (screens narrower than 600px).'
-                : 'Used on tablets and computers. On phones without a mobile layout, these columns stack into one.'}
+                ? t('Used on phones (screens narrower than 600px).')
+                : t('Used on tablets and computers. On phones without a mobile layout, these columns stack into one.')}
             </Typography>
           </Box>
 
@@ -506,18 +507,17 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
             <Box sx={{ p: { xs: 2.5, sm: 4 }, border: (theme) => `2px dashed ${theme.palette.divider}`, borderRadius: '8px', textAlign: 'center' }}>
               <PhoneIcon sx={{ fontSize: 40, color: 'text.secondary', mb: 1 }} />
               <Typography variant="subtitle1" fontWeight="600" gutterBottom>
-                No mobile layout yet
+                {t('No mobile layout yet')}
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mb: 3, maxWidth: 520, mx: 'auto' }}>
-                Phones currently show the desktop layout with its columns stacked into one. Create a mobile layout to choose
-                which fields phones show first, and in which order.
+                {t('Phones currently show the desktop layout with its columns stacked into one. Create a mobile layout to choose which fields phones show first, and in which order.')}
               </Typography>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="center">
                 <Button variant="contained" startIcon={<CopyIcon />} onClick={handleCreateMobileFromDesktop} sx={{ textTransform: 'none' }}>
-                  Start from desktop layout
+                  {t('Start from desktop layout')}
                 </Button>
                 <Button variant="outlined" startIcon={<AddIcon />} onClick={handleCreateBlankMobile} sx={{ textTransform: 'none' }}>
-                  Start blank
+                  {t('Start blank')}
                 </Button>
               </Stack>
             </Box>
@@ -529,22 +529,22 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                   sx={{ mb: 2, alignItems: 'center' }}
                   action={(
                     <Button color="inherit" size="small" startIcon={<ResetIcon />} onClick={handleRemoveMobileLayout} sx={{ textTransform: 'none', whiteSpace: 'nowrap' }}>
-                      Remove
+                      {t('Remove')}
                     </Button>
                   )}
                 >
-                  Fields left out of the mobile layout are still added at the end of its first tab, so no data is hidden on phones.
+                  {t('Fields left out of the mobile layout are still added at the end of its first tab, so no data is hidden on phones.')}
                 </Alert>
               )}
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2 }}>
                 <Tabs value={safeActiveTab} onChange={(e, val) => setActiveConfigTab(val)} sx={{ minWidth: 0, flex: 1 }}>
                   {layoutTabs.map((tab, idx) => (
-                    <Tab key={idx} label={tab.title || `Tab ${idx + 1}`} sx={{ textTransform: 'none', fontWeight: 'bold' }} />
+                    <Tab key={idx} label={tab.title ? t(tab.title) : t('Tab {idx}', { idx: idx + 1 })} sx={{ textTransform: 'none', fontWeight: 'bold' }} />
                   ))}
                 </Tabs>
                 <Button variant="outlined" size="small" startIcon={<AddIcon />} onClick={handleAddTab} sx={{ textTransform: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                  Add New Tab
+                  {t('Add New Tab')}
                 </Button>
               </Box>
 
@@ -552,7 +552,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                 <Box sx={{ p: { xs: 0, sm: 1 } }}>
                   <Stack direction={{ xs: 'column', md: 'row' }} spacing={{ xs: 1.5, md: 3 }} alignItems={{ xs: 'stretch', md: 'center' }} sx={{ mb: 4 }}>
                     <TextField
-                      label="Tab Title Label"
+                      label={t('Tab Title Label')}
                       variant="outlined"
                       size="small"
                       value={currentTabConfig.title || ''}
@@ -567,16 +567,16 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                           onChange={(e) => handleUpdateTab(safeActiveTab, 'isProgrammatic', e.target.checked)}
                         />
                       }
-                      label="Programmatically Created Tab"
+                      label={t('Programmatically Created Tab')}
                     />
 
                     {currentTabConfig.isProgrammatic && (
                       <FormControl size="small" sx={{ minWidth: { md: 240 } }}>
-                        <InputLabel id="select-view-component-label">View Component</InputLabel>
+                        <InputLabel id="select-view-component-label">{t('View Component')}</InputLabel>
                         <Select
                           labelId="select-view-component-label"
                           value={currentTabConfig.componentName || ''}
-                          label="View Component"
+                          label={t('View Component')}
                           onChange={(e) => handleUpdateTab(safeActiveTab, 'componentName', e.target.value)}
                         >
                           {availableViews.length > 0 ? (
@@ -586,7 +586,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                               </MenuItem>
                             ))
                           ) : (
-                            <MenuItem value="" disabled>No views found in module views folder</MenuItem>
+                            <MenuItem value="" disabled>{t('No views found in module views folder')}</MenuItem>
                           )}
                         </Select>
                       </FormControl>
@@ -601,7 +601,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                       disabled={layoutTabs.length <= 1}
                       sx={{ textTransform: 'none', ml: { md: 'auto !important' }, alignSelf: { xs: 'flex-start', md: 'center' } }}
                     >
-                      Delete Tab
+                      {t('Delete Tab')}
                     </Button>
                   </Stack>
 
@@ -610,11 +610,13 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                   {currentTabConfig.isProgrammatic ? (
                     <Box sx={{ p: { xs: 2, sm: 4 }, bgcolor: 'accent.softer', border: (theme) => `1px dashed ${theme.palette.primary.main}`, borderRadius: '8px', textAlign: 'center' }}>
                       <Typography variant="subtitle1" fontWeight="600" color="primary.dark" gutterBottom>
-                        Programmatic Custom View Active
+                        {t('Programmatic Custom View Active')}
                       </Typography>
                       <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                        This tab will dynamically render component <b>{currentTabConfig.componentName || '[None selected]'}</b> from
-                        <code> src/features/modules/{tableName}/views</code>.
+                        {rich('This tab will dynamically render component {component} from {folder}.', {
+                          component: <b>{currentTabConfig.componentName || t('[None selected]')}</b>,
+                          folder: <code>{`src/features/modules/${tableName}/views`}</code>
+                        })}
                       </Typography>
                     </Box>
                   ) : (
@@ -631,31 +633,30 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
       {activeModeTab === 1 && (
         <Box sx={{ p: { xs: 0, sm: 1 } }}>
           <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-            Select & Order Table Columns for List View
+            {t('Select & Order Table Columns for List View')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Choose which database columns will be visible in the module grid table and arrange their display order.
-            On phones, the first columns are shown on each record card.
+            {t('Choose which database columns will be visible in the module grid table and arrange their display order. On phones, the first columns are shown on each record card.')}
           </Typography>
 
           <Grid container spacing={4}>
             {/* Column Selector */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="subtitle2" fontWeight="600" sx={{ mb: 1 }}>
-                Visible Columns
+                {t('Visible Columns')}
               </Typography>
               <FormControl fullWidth size="small">
-                <InputLabel id="list-view-columns-label">Select Columns</InputLabel>
+                <InputLabel id="list-view-columns-label">{t('Select Columns')}</InputLabel>
                 <Select
                   labelId="list-view-columns-label"
                   multiple
                   value={listViewColumns}
                   onChange={(e) => setListViewColumns(typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value)}
-                  input={<OutlinedInput label="Select Columns" />}
+                  input={<OutlinedInput label={t('Select Columns')} />}
                   renderValue={(selected) => (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                       {selected.map((val) => (
-                        <Chip key={val} label={val} size="small" />
+                        <Chip key={val} label={fieldLabel(tableName, val)} size="small" />
                       ))}
                     </Box>
                   )}
@@ -663,7 +664,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                   {columns.map((col) => (
                     <MenuItem key={col.name} value={col.name}>
                       <Checkbox checked={listViewColumns.includes(col.name)} />
-                      {col.name}
+                      {fieldLabel(tableName, col.name)}
                     </MenuItem>
                   ))}
                 </Select>
@@ -673,11 +674,11 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
             {/* Column Reordering List */}
             <Grid size={{ xs: 12, md: 6 }}>
               <Typography variant="subtitle2" fontWeight="600" sx={{ mb: 1 }}>
-                Display Order ({listViewColumns.length} selected)
+                {t('Display Order ({count} selected)', { count: listViewColumns.length })}
               </Typography>
               {listViewColumns.length === 0 ? (
                 <Paper variant="outlined" sx={{ p: 3, textAlign: 'center', color: 'text.secondary', bgcolor: 'surface.subtle' }}>
-                  No columns selected for list view.
+                  {t('No columns selected for list view.')}
                 </Paper>
               ) : (
                 <Stack spacing={1}>
@@ -688,7 +689,7 @@ function LayoutDesigner({ tableName, availableViews: initialAvailableViews = [],
                       sx={{ p: '8px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}
                     >
                       <Typography variant="body2" fontWeight="500" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                        {idx + 1}. {colName}
+                        {idx + 1}. {fieldLabel(tableName, colName)}
                       </Typography>
                       <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
                         <IconButton size="small" disabled={idx === 0} onClick={() => handleMoveListViewColumn(idx, 'up')}>

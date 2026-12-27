@@ -2,11 +2,12 @@ import React from 'react';
 import { Box, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 import { BarChart, LineChart, PieChart } from '@mui/x-charts';
 import { formatCellValue } from '../utils/reportDefinition';
+import { t } from '../../../i18n';
 
 const groupLabel = (row, groupColumns) =>
     groupColumns.length
         ? groupColumns.map((col) => formatCellValue(row[col.key], col)).join(' / ')
-        : 'Total';
+        : t('Total');
 
 export function ReportChart({ chart, columns, rows }) {
     const groupColumns = columns.filter((col) => col.role === 'group');
@@ -51,7 +52,7 @@ export function ReportTable({ columns, rows }) {
     if (!rows.length) {
         return (
             <Typography color="text.secondary" align="center" sx={{ py: 4 }}>
-                No records match this report.
+                {t('No records match this report.')}
             </Typography>
         );
     }

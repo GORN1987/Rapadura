@@ -3,6 +3,7 @@ import { Box, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import CloseIcon from '@mui/icons-material/Close';
 import { NODE_TYPES, inPort, outPort, sizeOf, summarizeNode } from '../utils/nodeTypes';
+import { rich, t } from '../../../i18n';
 
 /*
  * The stage of the Workflow Designer: steps dropped from the palette, moved by dragging, and linked
@@ -327,7 +328,7 @@ export default function WorkflowCanvas({
                     {selectedEdge && byId.get(selectedEdge.from) && byId.get(selectedEdge.to) && (() => {
                         const middle = edgeMiddle(outPort(byId.get(selectedEdge.from)), inPort(byId.get(selectedEdge.to)));
                         return (
-                            <Tooltip title="Delete arrow">
+                            <Tooltip title={t('Delete arrow')}>
                                 <IconButton
                                     size="small"
                                     onPointerDown={(e) => e.stopPropagation()}
@@ -357,8 +358,7 @@ export default function WorkflowCanvas({
             {nodes.length === 0 && (
                 <Box sx={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
                     <Typography color="text.secondary" sx={{ textAlign: 'center', maxWidth: 360 }}>
-                        Drag a <strong>Start Event</strong> from the palette onto the stage, then add actions and link them
-                        by dragging from the dot on the right of a step to the next step.
+                        {rich('Drag a {step} from the palette onto the stage, then add actions and link them by dragging from the dot on the right of a step to the next step.', { step: <strong>{t('Start Event')}</strong> })}
                     </Typography>
                 </Box>
             )}

@@ -19,6 +19,7 @@ import {
 import { useCurrentUser } from '../../auth/CurrentUserContext';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
 import { isValidEmail } from '../../dynamic-modules/utils/fieldTypes';
+import { t } from '../../../i18n';
 
 const TYPE_LABELS = { smtp: 'SMTP', exchange: 'Exchange', imap: 'IMAP' };
 
@@ -28,7 +29,7 @@ const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 const describeServer = (account) => {
     const { settings } = account;
     if (account.type === 'exchange') {
-        return settings.connected ? `Signed in as ${settings.account || 'Microsoft account'}` : 'Not signed in';
+        return settings.connected ? t('Signed in as {account}', { account: settings.account || t('Microsoft account') }) : t('Not signed in');
     }
     return `${settings.host}:${settings.port}${settings.username ? ` · ${settings.username}` : ''}`;
 };
@@ -36,15 +37,15 @@ const describeServer = (account) => {
 const SECTIONS = [
     {
         direction: 'outbound',
-        title: 'Outbound Accounts',
-        subtitle: 'Accounts the application sends mail through (SMTP or Microsoft Exchange). The default one is used unless another is picked.',
-        empty: 'No outbound accounts yet. Click "Add Account" to send mail through SMTP or Exchange.'
+        get title() { return t('Outbound Accounts'); },
+        get subtitle() { return t('Accounts the application sends mail through (SMTP or Microsoft Exchange). The default one is used unless another is picked.'); },
+        get empty() { return t('No outbound accounts yet. Click "Add Account" to send mail through SMTP or Exchange.'); }
     },
     {
         direction: 'inbound',
-        title: 'Inbound Accounts',
-        subtitle: 'IMAP mailboxes whose unread mail is imported into Emails. The default one is used by the inbox sync.',
-        empty: 'No inbound accounts yet. Click "Add Account" to add an IMAP mailbox.'
+        get title() { return t('Inbound Accounts'); },
+        get subtitle() { return t('IMAP mailboxes whose unread mail is imported into Emails. The default one is used by the inbox sync.'); },
+        get empty() { return t('No inbound accounts yet. Click "Add Account" to add an IMAP mailbox.'); }
     }
 ];
 
@@ -71,7 +72,7 @@ export default function EmailSettingsView() {
             setAccounts(data.accounts);
             setRedirectUri(data.exchangeRedirectUri);
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Failed to load the email accounts.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Failed to load the email accounts.')) });
         } finally {
             setLoaded(true);
         }
@@ -85,8 +86,8 @@ export default function EmailSettingsView() {
         const result = params.get('exchange');
         if (!result) return;
         setStatus(result === 'connected'
-            ? { severity: 'success', text: `"${params.get('name') || 'Exchange account'}" is signed in${params.get('account') ? ` as ${params.get('account')}` : ''}.` }
-            : { severity: 'error', text: params.get('message') || 'Microsoft sign-in failed.' });
+            ? { severity: 'success', text: params.get('account') ? t('"{params}" is signed in as {params2}.', { params: params.get('name') || t('Exchange account'), params2: params.get('account') }) : t('"{params}" is signed in.', { params: params.get('name') || t('Exchange account') }) }
+            : { severity: 'error', text: params.get('message') || t('Microsoft sign-in failed.') });
         navigate(location.pathname, { replace: true });
     }, [location.search, location.pathname, navigate]);
 
@@ -96,7 +97,7 @@ export default function EmailSettingsView() {
         try {
             await task();
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Something went wrong.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Something went wrong.')) });
         } finally {
             setBusy(null);
         }
@@ -109,41 +110,41 @@ export default function EmailSettingsView() {
 
     const handleDelete = async (account) => {
         const confirmed = await dialogs.confirm({
-            title: 'Delete email account?',
-            message: `"${account.name}" and its saved credentials will be deleted.${account.isDefault ? '\nAnother account will become the default.' : ''}`,
-            confirmText: 'Delete',
+            title: t('Delete email account?'),
+            message: account.isDefault ? t('"{name}" and its saved credentials will be deleted.\nAnother account will become the default.', { name: account.name }) : t('"{name}" and its saved credentials will be deleted.', { name: account.name }),
+            confirmText: t('Delete'),
             tone: 'danger'
         });
         if (!confirmed) return;
         run(`delete-${account.id}`, async () => {
             await deleteEmailAccount(account.id);
-            dialogs.notify(`"${account.name}" deleted.`);
+            dialogs.notify(t('"{name}" deleted.', { name: account.name }));
             await loadAccounts();
         });
     };
 
     const handleTest = async (account) => {
         const to = await dialogs.prompt({
-            title: 'Send a test email',
-            message: `A short test message is sent with "${account.name}".`,
-            label: 'Send to',
+            title: t('Send a test email'),
+            message: t('A short test message is sent with "{name}".', { name: account.name }),
+            label: t('Send to'),
             inputType: 'email',
             defaultValue: (currentUser?.email || '').split(',')[0].trim(),
-            confirmText: 'Send Test',
+            confirmText: t('Send Test'),
             tone: 'info',
             required: true,
-            validate: (value) => (isValidEmail(value) ? '' : 'Enter a valid email address.')
+            validate: (value) => (isValidEmail(value) ? '' : t('Enter a valid email address.'))
         });
         if (!to) return;
         run(`test-${account.id}`, async () => {
             const result = await sendTestEmail(account.id, to);
-            setStatus({ severity: 'success', text: `Test email sent to ${to}${result?.from ? ` from ${result.from}` : ''}.` });
+            setStatus({ severity: 'success', text: result?.from ? t('Test email sent to {to} from {from}.', { to, from: result.from }) : t('Test email sent to {to}.', { to }) });
         });
     };
 
     const handleSync = (account) => run(`sync-${account.id}`, async () => {
         const result = await syncEmailAccount(account.id);
-        setStatus({ severity: 'success', text: result?.message || 'Sync complete.' });
+        setStatus({ severity: 'success', text: result?.message || t('Sync complete.') });
     });
 
     const actionIcon = (key, icon) => (busy === key ? <CircularProgress size={18} /> : icon);
@@ -158,7 +159,7 @@ export default function EmailSettingsView() {
                         <Typography variant="body2" color="text.secondary">{section.subtitle}</Typography>
                     </Box>
                     <Button variant="contained" startIcon={<AddIcon />} onClick={() => setEditing({ direction: section.direction, id: null })}>
-                        Add Account
+                        {t('Add Account')}
                     </Button>
                 </Box>
 
@@ -166,12 +167,12 @@ export default function EmailSettingsView() {
                     <Table>
                         <TableHead>
                             <TableRow sx={{ bgcolor: 'surface.subtle' }}>
-                                <TableCell padding="checkbox"><strong>Default</strong></TableCell>
-                                <TableCell><strong>Name</strong></TableCell>
-                                <TableCell><strong>Type</strong></TableCell>
-                                {section.direction === 'outbound' && <TableCell><strong>From</strong></TableCell>}
-                                <TableCell><strong>Connection</strong></TableCell>
-                                <TableCell align="right"><strong>Actions</strong></TableCell>
+                                <TableCell padding="checkbox"><strong>{t('Default')}</strong></TableCell>
+                                <TableCell><strong>{t('Name')}</strong></TableCell>
+                                <TableCell><strong>{t('Type')}</strong></TableCell>
+                                {section.direction === 'outbound' && <TableCell><strong>{t('From')}</strong></TableCell>}
+                                <TableCell><strong>{t('Connection')}</strong></TableCell>
+                                <TableCell align="right"><strong>{t('Actions')}</strong></TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -190,11 +191,11 @@ export default function EmailSettingsView() {
                                 >
                                     <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                                         {account.isDefault ? (
-                                            <Tooltip title="Default account">
+                                            <Tooltip title={t('Default account')}>
                                                 <StarIcon color="warning" sx={{ ml: 1.5, verticalAlign: 'middle' }} />
                                             </Tooltip>
                                         ) : (
-                                            <Tooltip title="Make default">
+                                            <Tooltip title={t('Make default')}>
                                                 <span>
                                                     <IconButton onClick={() => handleSetDefault(account)} disabled={Boolean(busy)}>
                                                         {actionIcon(`default-${account.id}`, <StarBorderIcon />)}
@@ -208,7 +209,7 @@ export default function EmailSettingsView() {
                                     {section.direction === 'outbound' && (
                                         <TableCell>
                                             {account.settings.fromAddress || account.settings.account || (
-                                                <Typography variant="body2" color="text.disabled">Signed-in mailbox</Typography>
+                                                <Typography variant="body2" color="text.disabled">{t('Signed-in mailbox')}</Typography>
                                             )}
                                         </TableCell>
                                     )}
@@ -222,18 +223,18 @@ export default function EmailSettingsView() {
                                     </TableCell>
                                     <TableCell align="right" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
                                         {section.direction === 'outbound' ? (
-                                            <IconButton color="primary" onClick={() => handleTest(account)} disabled={Boolean(busy)} title="Send Test Email">
+                                            <IconButton color="primary" onClick={() => handleTest(account)} disabled={Boolean(busy)} title={t('Send Test Email')}>
                                                 {actionIcon(`test-${account.id}`, <SendIcon fontSize="small" />)}
                                             </IconButton>
                                         ) : (
-                                            <IconButton color="primary" onClick={() => handleSync(account)} disabled={Boolean(busy)} title="Sync Now">
+                                            <IconButton color="primary" onClick={() => handleSync(account)} disabled={Boolean(busy)} title={t('Sync Now')}>
                                                 {actionIcon(`sync-${account.id}`, <SyncIcon fontSize="small" />)}
                                             </IconButton>
                                         )}
-                                        <IconButton color="primary" onClick={() => setEditing({ direction: account.direction, id: account.id })} title="Edit Account">
+                                        <IconButton color="primary" onClick={() => setEditing({ direction: account.direction, id: account.id })} title={t('Edit Account')}>
                                             <EditIcon fontSize="small" />
                                         </IconButton>
-                                        <IconButton color="error" onClick={() => handleDelete(account)} disabled={Boolean(busy)} title="Delete Account">
+                                        <IconButton color="error" onClick={() => handleDelete(account)} disabled={Boolean(busy)} title={t('Delete Account')}>
                                             {actionIcon(`delete-${account.id}`, <DeleteIcon fontSize="small" />)}
                                         </IconButton>
                                     </TableCell>
@@ -250,13 +251,13 @@ export default function EmailSettingsView() {
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
                 <Box>
-                    <Typography variant="h5" fontWeight="700">Email Settings</Typography>
+                    <Typography variant="h5" fontWeight="700">{t('Email Settings')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        The mail accounts the application sends through and syncs the inbox from.
+                        {t('The mail accounts the application sends through and syncs the inbox from.')}
                     </Typography>
                 </Box>
                 <Button component={RouterLink} to="/admin/email-logs" variant="outlined" startIcon={<BugReportIcon />}>
-                    Email Logs
+                    {t('Email Logs')}
                 </Button>
             </Box>
 

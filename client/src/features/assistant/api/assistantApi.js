@@ -1,4 +1,5 @@
 import api from '../../../api';
+import { getLanguage, t } from '../../../i18n';
 
 // { available, name, avatar, model }
 export const fetchAssistant = async () => {
@@ -16,13 +17,13 @@ export const sendAssistantTurn = async (body, onEvent, signal) => {
     const res = await fetch(new URL('assistant/chat', `${api.defaults.baseURL.replace(/\/?$/, '/')}`), {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+        headers: { 'Content-Type': 'application/json', 'X-Language': getLanguage(), ...(token && { Authorization: `Bearer ${token}` }) },
         body: JSON.stringify(body),
         signal
     });
     if (!res.ok || !res.body) {
         const payload = await res.json().catch(() => ({}));
-        throw new Error(payload.message || `The assistant answered ${res.status}.`);
+        throw new Error(payload.message || t('The assistant answered {status}.', { status: res.status }));
     }
 
     const reader = res.body.getReader();

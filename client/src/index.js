@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 import { BrowserRouter } from 'react-router-dom';
+import { LanguageProvider } from './i18n/LanguageProvider';
 import { ThemeModeProvider } from './theme/ThemeModeProvider';
 import { DialogProvider } from './components/ui/dialogs/DialogProvider';
 
@@ -11,11 +12,13 @@ const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
 <React.StrictMode>
     <BrowserRouter>
-      <ThemeModeProvider>
-        <DialogProvider>
-          <App />
-        </DialogProvider>
-      </ThemeModeProvider>
+      <LanguageProvider>
+        <ThemeModeProvider>
+          <DialogProvider>
+            <App />
+          </DialogProvider>
+        </ThemeModeProvider>
+      </LanguageProvider>
     </BrowserRouter>
   </React.StrictMode>
 );

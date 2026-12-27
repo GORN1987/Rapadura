@@ -7,6 +7,7 @@ import {
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LinkIcon from '@mui/icons-material/Link';
 import api from '../../../api';
+import { fieldLabel, moduleLabel, t } from '../../../i18n';
 
 export default function RelatedSubpanel({ childTableName, parentId, parentTableName }) {
   const [loading, setLoading] = useState(false);
@@ -41,8 +42,8 @@ export default function RelatedSubpanel({ childTableName, parentId, parentTableN
       <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ bgcolor: 'surface.subtle', borderRadius: '8px' }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <LinkIcon sx={{ color: 'text.secondary', fontSize: '1.25rem' }} />
-          <Typography sx={{ fontWeight: 600, textTransform: 'capitalize', fontSize: '0.9rem' }}>
-            Related {childTableName.replace(/_/g, ' ')} ({loading ? '...' : rows.length})
+          <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }}>
+            {t('Related {childTableName} ({count})', { childTableName: moduleLabel(childTableName), count: loading ? '...' : rows.length })}
           </Typography>
         </Box>
       </AccordionSummary>
@@ -53,17 +54,17 @@ export default function RelatedSubpanel({ childTableName, parentId, parentTableN
           </Box>
         ) : rows.length === 0 ? (
           <Typography variant="body2" color="text.secondary" align="center">
-            No related records found.
+            {t('No related records found.')}
           </Typography>
         ) : (
           <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 250, overflowY: 'auto' }}>
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ bgcolor: 'surface.muted', fontWeight: 'bold' }}>ID</TableCell>
+                  <TableCell sx={{ bgcolor: 'surface.muted', fontWeight: 'bold' }}>{t('ID')}</TableCell>
                   {columns.map(col => (
                     <TableCell key={col.name} sx={{ bgcolor: 'surface.muted', fontWeight: 'bold' }}>
-                      {col.name.replace(/_/g, ' ').toUpperCase()}
+                      {fieldLabel(childTableName, col.name).toUpperCase()}
                     </TableCell>
                   ))}
                 </TableRow>

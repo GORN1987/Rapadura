@@ -6,20 +6,21 @@ import {
 import { Add as AddIcon, Delete as DeleteIcon, Edit as EditIcon } from '@mui/icons-material';
 import ValueListEditorDialog from './ValueListEditorDialog';
 import { fetchValueLists } from '../api/valueListsApi';
+import { rich, t } from '../../../i18n';
 
 export const FIELD_TYPES = [
-    { value: 'VARCHAR(255)', label: 'Text (String)' },
-    { value: 'TEXT', label: 'Long Text' },
-    { value: 'INT', label: 'Integer Number' },
-    { value: 'DECIMAL(10,2)', label: 'Decimal Number' },
-    { value: 'BOOLEAN', label: 'Boolean (True/False)' },
-    { value: 'DATETIME', label: 'Date & Time' },
-    { value: 'EMAIL', label: 'Email Address (Multi)' },
-    { value: 'URL', label: 'Web URL Address' },
-    { value: 'PASSWORD', label: 'Secure Password Hash' },
-    { value: 'FILE', label: 'File (Upload)' },
-    { value: 'LIST', label: 'List (Pick from a value list)' },
-    { value: 'RELATIONSHIP', label: 'Relationship (One to Many)' }
+    { value: 'VARCHAR(255)', get label() { return t('Text (String)'); } },
+    { value: 'TEXT', get label() { return t('Long Text'); } },
+    { value: 'INT', get label() { return t('Integer Number'); } },
+    { value: 'DECIMAL(10,2)', get label() { return t('Decimal Number'); } },
+    { value: 'BOOLEAN', get label() { return t('Boolean (True/False)'); } },
+    { value: 'DATETIME', get label() { return t('Date & Time'); } },
+    { value: 'EMAIL', get label() { return t('Email Address (Multi)'); } },
+    { value: 'URL', get label() { return t('Web URL Address'); } },
+    { value: 'PASSWORD', get label() { return t('Secure Password Hash'); } },
+    { value: 'FILE', get label() { return t('File (Upload)'); } },
+    { value: 'LIST', get label() { return t('List (Pick from a value list)'); } },
+    { value: 'RELATIONSHIP', get label() { return t('Relationship (One to Many)'); } }
 ];
 
 export const getFieldTypeLabel = (type) => FIELD_TYPES.find((opt) => opt.value === type)?.label || type;
@@ -92,12 +93,12 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
 
     const handleApply = () => {
         const name = draft.name.trim();
-        if (!draft.label.trim()) return setError('Enter a display label.');
-        if (!name) return setError('Enter a column name.');
-        if (canRename && RESERVED_NAMES.includes(name)) return setError(`"${name}" is reserved by the system. Choose another column name.`);
-        if (otherFieldNames.includes(name)) return setError(`Another field already uses the column name "${name}".`);
-        if (isRelationship && !draft.relatedTable) return setError('Choose the module this relationship points to.');
-        if (isList && !draft.listId) return setError('Choose the value list this field picks from, or create one.');
+        if (!draft.label.trim()) return setError(t('Enter a display label.'));
+        if (!name) return setError(t('Enter a column name.'));
+        if (canRename && RESERVED_NAMES.includes(name)) return setError(t('"{name}" is reserved by the system. Choose another column name.', { name }));
+        if (otherFieldNames.includes(name)) return setError(t('Another field already uses the column name "{name}".', { name }));
+        if (isRelationship && !draft.relatedTable) return setError(t('Choose the module this relationship points to.'));
+        if (isList && !draft.listId) return setError(t('Choose the value list this field picks from, or create one.'));
         onApply({ ...draft, label: draft.label.trim(), name });
         return undefined;
     };
@@ -105,29 +106,29 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
             <DialogTitle sx={{ fontWeight: 700 }}>
-                {draft.isNew && !draft.label ? 'New Field' : `Field settings: ${draft.label || draft.name}`}
+                {draft.isNew && !draft.label ? t('New Field') : t('Field settings: {label}', { label: draft.label || draft.name })}
             </DialogTitle>
             <DialogContent dividers>
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                 {isLocked && (
                     <Alert severity="info" sx={{ mb: 2 }}>
-                        Every module needs its <b>Name</b> field, so only its read-only and audit options can change.
+                        {rich('Every module needs its {field} field, so only its read-only and audit options can change.', { field: <b>{t('Name')}</b> })}
                     </Alert>
                 )}
 
                 <Box sx={{ display: 'grid', gap: 2 }}>
                     <TextField
-                        label="Display Label"
+                        label={t('Display Label')}
                         required
                         autoFocus={!isLocked}
                         fullWidth
-                        placeholder="e.g., Account Number"
+                        placeholder={t('e.g., Account Number')}
                         value={draft.label}
                         onChange={(e) => handleLabelChange(e.target.value)}
                         disabled={isLocked}
                     />
                     <TextField
-                        label="Database Column Name"
+                        label={t('Database Column Name')}
                         required
                         fullWidth
                         value={draft.name}
@@ -137,13 +138,13 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                         }}
                         disabled={!canRename}
                         helperText={canRename
-                            ? 'Lowercase letters, numbers and underscores. It cannot be changed after the module is saved.'
-                            : 'Saved fields keep their column name.'}
+                            ? t('Lowercase letters, numbers and underscores. It cannot be changed after the module is saved.')
+                            : t('Saved fields keep their column name.')}
                         InputProps={{ sx: { fontFamily: 'monospace' } }}
                     />
                     <TextField
                         select
-                        label="Type"
+                        label={t('Type')}
                         fullWidth
                         value={draft.type}
                         onChange={(e) => handleTypeChange(e.target.value)}
@@ -157,11 +158,11 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                         <TextField
                             select
                             required
-                            label="Related Module"
+                            label={t('Related Module')}
                             fullWidth
                             value={draft.relatedTable || ''}
                             onChange={(e) => update({ relatedTable: e.target.value })}
-                            helperText="Each record of this module can link to one record of the chosen module."
+                            helperText={t('Each record of this module can link to one record of the chosen module.')}
                         >
                             {modules.map((mod) => (
                                 <MenuItem key={mod.table_name} value={mod.table_name}>{mod.display_name}</MenuItem>
@@ -173,13 +174,13 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                             <TextField
                                 select
                                 required
-                                label="Value List"
+                                label={t('Value List')}
                                 fullWidth
                                 value={valueLists?.some((list) => list.id === draft.listId) ? draft.listId : ''}
                                 onChange={(e) => update({ listId: e.target.value })}
                                 helperText={valueLists === null
-                                    ? 'Loading lists…'
-                                    : 'Records store the ID of the picked item and show its value.'}
+                                    ? t('Loading lists…')
+                                    : t('Records store the ID of the picked item and show its value.')}
                             >
                                 {(valueLists || []).map((list) => (
                                     <MenuItem key={list.id} value={list.id}>
@@ -189,7 +190,7 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                                         </Typography>
                                     </MenuItem>
                                 ))}
-                                {valueLists?.length === 0 && <MenuItem disabled value="">No lists yet: create one</MenuItem>}
+                                {valueLists?.length === 0 && <MenuItem disabled value="">{t('No lists yet: create one')}</MenuItem>}
                             </TextField>
                             <Button
                                 variant="outlined"
@@ -198,7 +199,7 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                                 onClick={() => setEditingList({ id: draft.listId })}
                                 sx={{ textTransform: 'none', whiteSpace: 'nowrap', mt: 1 }}
                             >
-                                Edit list
+                                {t('Edit list')}
                             </Button>
                             <Button
                                 variant="outlined"
@@ -206,44 +207,44 @@ export default function FieldSettingsDialog({ open, field, otherFieldNames = [],
                                 onClick={() => setEditingList({ id: null })}
                                 sx={{ textTransform: 'none', whiteSpace: 'nowrap', mt: 1 }}
                             >
-                                New list
+                                {t('New list')}
                             </Button>
                         </Box>
                     )}
                 </Box>
 
                 <Divider sx={{ my: 2.5 }} />
-                <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 0.5 }}>Options</Typography>
+                <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 0.5 }}>{t('Options')}</Typography>
 
                 <FormControlLabel
                     control={<Checkbox checked={!!draft.isRequired} onChange={(e) => handleFlag('isRequired', e.target.checked)} disabled={isLocked} />}
-                    label="Required"
+                    label={t('Required')}
                 />
-                <FormHelperText sx={{ mt: -0.75, mb: 1, ml: 4 }}>Records can't be saved without a value.</FormHelperText>
+                <FormHelperText sx={{ mt: -0.75, mb: 1, ml: 4 }}>{t('Records can\'t be saved without a value.')}</FormHelperText>
 
                 <FormControlLabel
                     control={<Checkbox checked={!!draft.isReadOnly} onChange={(e) => handleFlag('isReadOnly', e.target.checked)} />}
-                    label="Read-Only"
+                    label={t('Read-Only')}
                 />
-                <FormHelperText sx={{ mt: -0.75, mb: 1, ml: 4 }}>Shown on records but can't be edited. Can't be combined with Required.</FormHelperText>
+                <FormHelperText sx={{ mt: -0.75, mb: 1, ml: 4 }}>{t('Shown on records but can\'t be edited. Can\'t be combined with Required.')}</FormHelperText>
 
                 <FormControlLabel
                     control={<Checkbox checked={!!draft.isAudited} onChange={(e) => handleFlag('isAudited', e.target.checked)} disabled={isPassword} />}
-                    label="Audit"
+                    label={t('Audit')}
                 />
                 <FormHelperText sx={{ mt: -0.75, ml: 4 }}>
-                    {isPassword ? 'Password fields cannot be audited.' : "Every change is logged in the record's audit log."}
+                    {isPassword ? t('Password fields cannot be audited.') : t('Every change is logged in the record\'s audit log.')}
                 </FormHelperText>
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 1.5 }}>
                 {canDelete && !isLocked && (
                     <Button color="error" startIcon={<DeleteIcon />} onClick={() => onDelete(draft)} sx={{ mr: 'auto', textTransform: 'none' }}>
-                        Delete field
+                        {t('Delete field')}
                     </Button>
                 )}
-                <Button onClick={onClose} sx={{ textTransform: 'none' }}>Cancel</Button>
+                <Button onClick={onClose} sx={{ textTransform: 'none' }}>{t('Cancel')}</Button>
                 <Button variant="contained" onClick={handleApply} sx={{ textTransform: 'none', fontWeight: 600 }}>
-                    Apply
+                    {t('Apply')}
                 </Button>
             </DialogActions>
 

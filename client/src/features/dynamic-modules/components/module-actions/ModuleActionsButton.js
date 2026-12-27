@@ -5,6 +5,7 @@ import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
 import ModuleActionDialog from './ModuleActionDialog';
 import { fetchModuleActions } from '../../api/moduleActionsApi';
 import { getModuleActionIcon } from './moduleActionIcons';
+import { t } from '../../../../i18n';
 
 /**
  * Special features of a module (server/moduleActions/<module>), shown in the list toolbar to the
@@ -58,7 +59,7 @@ export default function ModuleActionsButton({ tableName, onCompleted }) {
                         aria-expanded={Boolean(menuAnchor)}
                         sx={{ textTransform: 'none' }}
                     >
-                        Special Actions
+                        {t('Special Actions')}
                     </Button>
                     <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
                         {actions.map((action) => {

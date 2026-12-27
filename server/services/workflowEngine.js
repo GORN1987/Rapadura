@@ -1,3 +1,5 @@
+const { t } = require('../i18n');
+
 /*
  * Pure workflow logic, without database access, so it can be tested on its own.
  *
@@ -45,18 +47,18 @@ const DISPLAYS = ['toast', 'dialog'];
 
 // Operators of start conditions; `needsValue` says whether the condition compares with a value
 const OPERATORS = {
-    equals: { label: 'equals', needsValue: true },
-    not_equals: { label: 'does not equal', needsValue: true },
-    contains: { label: 'contains', needsValue: true },
-    not_contains: { label: 'does not contain', needsValue: true },
-    starts_with: { label: 'starts with', needsValue: true },
-    greater_than: { label: 'is greater than', needsValue: true },
-    less_than: { label: 'is less than', needsValue: true },
-    is_empty: { label: 'is empty', needsValue: false },
-    is_not_empty: { label: 'is not empty', needsValue: false },
-    changed: { label: 'changed', needsValue: false },
-    changed_to: { label: 'changed to', needsValue: true },
-    changed_from: { label: 'changed from', needsValue: true }
+    equals: { get label() { return t('equals'); }, needsValue: true },
+    not_equals: { get label() { return t('does not equal'); }, needsValue: true },
+    contains: { get label() { return t('contains'); }, needsValue: true },
+    not_contains: { get label() { return t('does not contain'); }, needsValue: true },
+    starts_with: { get label() { return t('starts with'); }, needsValue: true },
+    greater_than: { get label() { return t('is greater than'); }, needsValue: true },
+    less_than: { get label() { return t('is less than'); }, needsValue: true },
+    is_empty: { get label() { return t('is empty'); }, needsValue: false },
+    is_not_empty: { get label() { return t('is not empty'); }, needsValue: false },
+    changed: { get label() { return t('changed'); }, needsValue: false },
+    changed_to: { get label() { return t('changed to'); }, needsValue: true },
+    changed_from: { get label() { return t('changed from'); }, needsValue: true }
 };
 
 // A run never executes more nodes than this (guards against huge graphs)
@@ -264,13 +266,13 @@ const sanitizeConfig = (type, config = {}) => {
 const sanitizeDefinition = (definition, fieldNames = null) => {
     const rawNodes = Array.isArray(definition?.nodes) ? definition.nodes : [];
     const rawEdges = Array.isArray(definition?.edges) ? definition.edges : [];
-    if (rawNodes.length > MAX_NODES) fail(`A workflow can have at most ${MAX_NODES} steps.`);
+    if (rawNodes.length > MAX_NODES) fail(t('A workflow can have at most {maxNodes} steps.', { maxNodes: MAX_NODES }));
 
     const ids = new Set();
     const nodes = rawNodes.map((node) => {
-        if (!NODE_TYPES.includes(node?.type)) fail(`Unknown workflow step type "${node?.type}".`);
+        if (!NODE_TYPES.includes(node?.type)) fail(t('Unknown workflow step type "{type}".', { type: node?.type }));
         const id = String(node.id ?? '');
-        if (!NODE_ID.test(id) || ids.has(id)) fail('Every workflow step needs a unique id.');
+        if (!NODE_ID.test(id) || ids.has(id)) fail(t('Every workflow step needs a unique id.'));
         ids.add(id);
         const config = sanitizeConfig(node.type, node.config);
         if (fieldNames) {
@@ -280,7 +282,7 @@ const sanitizeDefinition = (definition, fieldNames = null) => {
                 ...(config.assignments || []).map((assignment) => assignment.field),
                 ...(config.outputs || []).map((output) => output.field)
             ].find((field) => !known(field));
-            if (unknown) fail(`The field "${unknown}" is not a field of this module.`);
+            if (unknown) fail(t('The field "{unknown}" is not a field of this module.', { unknown }));
         }
         return {
             id,
@@ -298,9 +300,9 @@ const sanitizeDefinition = (definition, fieldNames = null) => {
     for (const edge of rawEdges) {
         const from = String(edge?.from ?? '');
         const to = String(edge?.to ?? '');
-        if (!nodeTypes.has(from) || !nodeTypes.has(to) || from === to) fail('An arrow links a step that does not exist.');
-        if (nodeTypes.get(from) === 'stop') fail('A stop event ends the workflow: no arrow can leave it.');
-        if (nodeTypes.get(to) === 'start') fail('A start event begins the workflow: no arrow can point to it.');
+        if (!nodeTypes.has(from) || !nodeTypes.has(to) || from === to) fail(t('An arrow links a step that does not exist.'));
+        if (nodeTypes.get(from) === 'stop') fail(t('A stop event ends the workflow: no arrow can leave it.'));
+        if (nodeTypes.get(to) === 'start') fail(t('A start event begins the workflow: no arrow can point to it.'));
         const key = `${from}>${to}`;
         if (seen.has(key)) continue;
         seen.add(key);
@@ -314,19 +316,19 @@ const sanitizeDefinition = (definition, fieldNames = null) => {
 const describeProblems = (definition) => {
     const problems = [];
     const starts = definition.nodes.filter((node) => node.type === 'start');
-    if (!starts.length) problems.push('Add a start event: without one the workflow never runs.');
+    if (!starts.length) problems.push(t('Add a start event: without one the workflow never runs.'));
     const linked = new Set(definition.edges.flatMap((edge) => [edge.from, edge.to]));
     definition.nodes
         .filter((node) => node.type !== 'start' && !linked.has(node.id))
-        .forEach((node) => problems.push(`"${node.label || node.type}" is not linked to anything and never runs.`));
+        .forEach((node) => problems.push(t('"{label}" is not linked to anything and never runs.', { label: node.label || node.type })));
     const sources = new Set(definition.edges.map((edge) => edge.from));
     definition.nodes
         .filter((node) => node.type === 'timer' && linked.has(node.id) && !sources.has(node.id))
-        .forEach((node) => problems.push(`The timer "${node.label || 'Timer'}" has no step after it: it waits for nothing.`));
+        .forEach((node) => problems.push(t('The timer "{label}" has no step after it: it waits for nothing.', { label: node.label || t('Timer') })));
     definition.nodes.filter((node) => node.type === 'ai_prompt').forEach((node) => {
-        const name = node.label || 'AI Operation';
-        if (!String(node.config?.prompt || '').trim()) problems.push(`"${name}" has no prompt.`);
-        if (!(node.config?.outputs || []).length) problems.push(`"${name}" has no field to fill with the answer.`);
+        const name = node.label || t('AI Operation');
+        if (!String(node.config?.prompt || '').trim()) problems.push(t('"{name}" has no prompt.', { name }));
+        if (!(node.config?.outputs || []).length) problems.push(t('"{name}" has no field to fill with the answer.', { name }));
     });
     return problems;
 };

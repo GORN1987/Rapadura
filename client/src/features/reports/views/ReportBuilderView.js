@@ -16,6 +16,7 @@ import ReportDetailsView from './ReportDetailsView';
 import ReportWizard from '../components/ReportWizard';
 import { collectConditions, toFilterGroup } from '../utils/reportDefinition';
 import api from '../../../api';
+import { t } from '../../../i18n';
 
 const BASE_PATH = '/reports';
 
@@ -74,11 +75,11 @@ export default function ReportBuilderView({ dynamicModules = [] }) {
         return (
             <Box sx={{ p: { xs: 0, sm: 3 } }}>
                 <Button startIcon={<ArrowBackIcon />} onClick={handleBackToList} sx={{ mb: 2 }}>
-                    Back to Reports List
+                    {t('Back to Reports List')}
                 </Button>
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
                     {reportsLoaded ? (
-                        <Typography color="text.secondary">Report "{reportId}" was not found.</Typography>
+                        <Typography color="text.secondary">{t('Report "{reportId}" was not found.', { reportId })}</Typography>
                     ) : (
                         <CircularProgress />
                     )}
@@ -114,9 +115,9 @@ export default function ReportBuilderView({ dynamicModules = [] }) {
     return (
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 3, alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-                <Typography variant="h5" fontWeight="700">Report Builder</Typography>
+                <Typography variant="h5" fontWeight="700">{t('Report Builder')}</Typography>
                 <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate(`${BASE_PATH}/new`)}>
-                    Create Report
+                    {t('Create Report')}
                 </Button>
             </Box>
 
@@ -124,19 +125,19 @@ export default function ReportBuilderView({ dynamicModules = [] }) {
                 <Table>
                     <TableHead>
                         <TableRow sx={{ bgcolor: 'surface.subtle' }}>
-                            <TableCell><strong>Report Name</strong></TableCell>
-                            <TableCell><strong>Module</strong></TableCell>
-                            <TableCell><strong>Type</strong></TableCell>
-                            <TableCell><strong>Columns</strong></TableCell>
-                            <TableCell><strong>Filters</strong></TableCell>
-                            <TableCell align="right"><strong>Actions</strong></TableCell>
+                            <TableCell><strong>{t('Report Name')}</strong></TableCell>
+                            <TableCell><strong>{t('Module')}</strong></TableCell>
+                            <TableCell><strong>{t('Type')}</strong></TableCell>
+                            <TableCell><strong>{t('Columns')}</strong></TableCell>
+                            <TableCell><strong>{t('Filters')}</strong></TableCell>
+                            <TableCell align="right"><strong>{t('Actions')}</strong></TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {reports.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                    {reportsLoaded ? 'No reports found. Click "Create Report" to add one.' : <CircularProgress size={24} />}
+                                    {reportsLoaded ? t('No reports found. Click "Create Report" to add one.') : <CircularProgress size={24} />}
                                 </TableCell>
                             </TableRow>
                         ) : (
@@ -150,7 +151,7 @@ export default function ReportBuilderView({ dynamicModules = [] }) {
                                         <TableCell>
                                             <Chip
                                                 icon={isAggregate ? <BarChartIcon fontSize="small" /> : <TableRowsIcon fontSize="small" />}
-                                                label={isAggregate ? 'Aggregation' : 'List'}
+                                                label={isAggregate ? t('Aggregation') : t('List')}
                                                 size="small"
                                                 color={isAggregate ? 'secondary' : 'default'}
                                             />
@@ -158,13 +159,13 @@ export default function ReportBuilderView({ dynamicModules = [] }) {
                                         <TableCell>{(config.columns || []).length}</TableCell>
                                         <TableCell>{collectConditions(toFilterGroup(config.filters)).length}</TableCell>
                                         <TableCell align="right">
-                                            <IconButton color="info" onClick={() => navigate(`${BASE_PATH}/${report.id}`)} title="Run / View Report">
+                                            <IconButton color="info" onClick={() => navigate(`${BASE_PATH}/${report.id}`)} title={t('Run / View Report')}>
                                                 <VisibilityIcon fontSize="small" />
                                             </IconButton>
-                                            <IconButton color="primary" onClick={() => navigate(`${BASE_PATH}/${report.id}/edit`)} title="Edit Report">
+                                            <IconButton color="primary" onClick={() => navigate(`${BASE_PATH}/${report.id}/edit`)} title={t('Edit Report')}>
                                                 <EditIcon fontSize="small" />
                                             </IconButton>
-                                            <IconButton color="error" onClick={() => handleDeleteReport(report.id)} title="Delete Report">
+                                            <IconButton color="error" onClick={() => handleDeleteReport(report.id)} title={t('Delete Report')}>
                                                 <DeleteIcon fontSize="small" />
                                             </IconButton>
                                         </TableCell>

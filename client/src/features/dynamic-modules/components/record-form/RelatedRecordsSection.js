@@ -12,8 +12,9 @@ import RelationshipPickerModal from '../../../../components/ui/RelationshipPicke
 import {
     fetchRecordSubpanels, fetchSubpanelRecords, linkSubpanelRecord, unlinkSubpanelRecord
 } from '../../api/moduleRecordsApi';
-import { formatTableName, formatTeamNames, isBooleanField, isTeamsField } from '../../utils/fieldTypes';
+import { formatTeamNames, isBooleanField, isTeamsField } from '../../utils/fieldTypes';
 import { useDialogs } from '../../../../components/ui/dialogs/DialogProvider';
+import { fieldLabel, t } from '../../../../i18n';
 
 const ACCENT = 'primary.main';
 const PREVIEW_COLUMN_COUNT = 4;
@@ -47,7 +48,7 @@ const resolveColumns = (subpanel, columns) => {
 
 const formatCellValue = (col, value) => {
     if (isTeamsField(col)) return formatTeamNames(value) || '—';
-    if (isBooleanField(col)) return value ? 'Yes' : 'No';
+    if (isBooleanField(col)) return value ? t('Yes') : t('No');
     if (value === null || value === undefined || value === '') return '—';
     return String(value);
 };
@@ -82,8 +83,8 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
         } catch (err) {
             console.error(`Failed loading related ${targetTable} records:`, err);
             setError(err.response?.status === 403
-                ? `You don't have access to ${targetDisplayName}.`
-                : err.response?.data?.message || 'Failed to load related records.');
+                ? t('You don\'t have access to {targetDisplayName}.', { targetDisplayName })
+                : err.response?.data?.message || t('Failed to load related records.'));
         } finally {
             setLoading(false);
         }
@@ -99,8 +100,8 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
         } catch (err) {
             console.error('Failed updating relationship:', err);
             dialogs.alert({
-                title: "Couldn't update the relationship",
-                message: err.response?.data?.message || 'Failed to update relationship.',
+                title: t('Couldn\'t update the relationship'),
+                message: err.response?.data?.message || t('Failed to update relationship.'),
                 tone: 'error'
             });
         } finally {
@@ -111,9 +112,9 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
     const handleOpenPicker = async () => {
         if (type === 'one_to_one' && rows.length > 0) {
             const confirmed = await dialogs.confirm({
-                title: 'Replace the related record?',
-                message: `This record can only be related to one ${targetDisplayName} record. Choosing another one replaces the current link.`,
-                confirmText: 'Choose Another',
+                title: t('Replace the related record?'),
+                message: t('This record can only be related to one {targetDisplayName} record. Choosing another one replaces the current link.', { targetDisplayName }),
+                confirmText: t('Choose Another'),
                 tone: 'warning'
             });
             if (!confirmed) return;
@@ -128,9 +129,9 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
 
     const handleUnlink = async (row) => {
         const confirmed = await dialogs.confirm({
-            title: 'Remove the relationship?',
-            message: `The link with ${targetDisplayName} #${row.id} will be removed. The record itself is not deleted.`,
-            confirmText: 'Remove',
+            title: t('Remove the relationship?'),
+            message: t('The link with {targetDisplayName} #{id} will be removed. The record itself is not deleted.', { targetDisplayName, id: row.id }),
+            confirmText: t('Remove'),
             tone: 'danger'
         });
         if (confirmed) runLinkAction(row.id, unlinkSubpanelRecord);
@@ -141,7 +142,7 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1, py: 0.75, bgcolor: 'surface.subtle' }}>
                 <IconButton
                     size="small"
-                    aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
+                    aria-label={expanded ? t('Collapse panel') : t('Expand panel')}
                     onClick={() => setExpanded((prev) => !prev)}
                 >
                     <ExpandMoreIcon
@@ -149,14 +150,14 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
                         sx={{ transform: expanded ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.2s' }}
                     />
                 </IconButton>
-                <Typography sx={{ fontWeight: 600, fontSize: '0.9rem', textTransform: 'capitalize' }} noWrap>
+                <Typography sx={{ fontWeight: 600, fontSize: '0.9rem' }} noWrap>
                     {targetDisplayName}
                 </Typography>
                 <Chip label={loading ? '…' : rows.length} size="small" sx={{ height: 20, fontWeight: 600 }} />
                 <Chip label={TYPE_LABELS[type] || type} size="small" variant="outlined" sx={{ height: 20, fontSize: 11 }} />
                 {fkField && (
-                    <Typography variant="caption" color="text.secondary" noWrap sx={{ textTransform: 'capitalize' }}>
-                        via {formatTableName(fkField)}
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                        {t('via {fkField}', { fkField: fieldLabel('', fkField) })}
                     </Typography>
                 )}
                 <Box sx={{ flex: 1 }} />
@@ -168,7 +169,7 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
                         onClick={handleOpenPicker}
                         sx={{ textTransform: 'none', fontWeight: 600, borderColor: ACCENT, color: ACCENT, flexShrink: 0 }}
                     >
-                        Relate
+                        {t('Relate')}
                     </Button>
                 )}
             </Box>
@@ -182,21 +183,21 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
                     <Alert severity="warning" sx={{ m: 2 }}>{error}</Alert>
                 ) : rows.length === 0 ? (
                     <Typography variant="body2" color="text.secondary" align="center" sx={{ py: 3 }}>
-                        No related {targetDisplayName} records.
+                        {t('No related {targetDisplayName} records.', { targetDisplayName })}
                     </Typography>
                 ) : (
                     <TableContainer sx={{ maxHeight: 320 }}>
                         <Table size="small" stickyHeader>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.muted', width: 70 }}>ID</TableCell>
+                                    <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.muted', width: 70 }}>{t('ID')}</TableCell>
                                     {columns.map((col) => (
-                                        <TableCell key={col.name} sx={{ fontWeight: 700, bgcolor: 'surface.muted', textTransform: 'capitalize' }}>
-                                            {col.label || formatTableName(col.name)}
+                                        <TableCell key={col.name} sx={{ fontWeight: 700, bgcolor: 'surface.muted' }}>
+                                            {fieldLabel(targetTable, col.name)}
                                         </TableCell>
                                     ))}
                                     <TableCell align="right" sx={{ fontWeight: 700, bgcolor: 'surface.muted', width: 100 }}>
-                                        Actions
+                                        {t('Actions')}
                                     </TableCell>
                                 </TableRow>
                             </TableHead>
@@ -212,13 +213,13 @@ function RelationshipSubpanel({ tableName, recordId, subpanel, hasEditPermission
                                                 <CircularProgress size={18} sx={{ mr: 1 }} />
                                             ) : (
                                                 <>
-                                                    <Tooltip title="Open record">
+                                                    <Tooltip title={t('Open record')}>
                                                         <IconButton size="small" color="primary" onClick={() => openRelatedRecord(targetTable, row.id)}>
                                                             <OpenInNewIcon fontSize="small" />
                                                         </IconButton>
                                                     </Tooltip>
                                                     {canRelate && (
-                                                        <Tooltip title={canUnlink ? 'Remove relationship' : 'This relationship is required and cannot be removed'}>
+                                                        <Tooltip title={canUnlink ? t('Remove relationship') : t('This relationship is required and cannot be removed')}>
                                                             <span>
                                                                 <IconButton size="small" color="error" disabled={!canUnlink} onClick={() => handleUnlink(row)}>
                                                                     <LinkOffIcon fontSize="small" />
@@ -275,7 +276,7 @@ export default function RelatedRecordsSection({ tableName, recordId, hasEditPerm
     return (
         <Box sx={{ mt: 4 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
-                Related Records
+                {t('Related Records')}
             </Typography>
             {subpanels.map((subpanel) => (
                 <RelationshipSubpanel

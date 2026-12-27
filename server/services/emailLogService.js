@@ -1,4 +1,5 @@
 const { executeQuery } = require('../db');
+const { t } = require('../i18n');
 
 /*
  * Email log: everything that goes wrong (and, depending on the level, everything that happens)
@@ -135,9 +136,9 @@ class EmailLogService {
     }
 
     async saveSettings({ enabled, minLevel, retentionDays } = {}) {
-        if (!LEVELS.includes(minLevel)) fail('Choose the level to log: info, warning or error.');
+        if (!LEVELS.includes(minLevel)) fail(t('Choose the level to log: info, warning or error.'));
         const days = Number(retentionDays);
-        if (!Number.isInteger(days) || days < 1 || days > 3650) fail('Keep logs between 1 and 3650 days.');
+        if (!Number.isInteger(days) || days < 1 || days > 3650) fail(t('Keep logs between 1 and 3650 days.'));
         await executeQuery(
             `INSERT INTO \`${SETTINGS_TABLE}\` (id, enabled, min_level, retention_days) VALUES (1, ?, ?, ?)
              ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), min_level = VALUES(min_level), retention_days = VALUES(retention_days)`,
@@ -189,12 +190,12 @@ class EmailLogService {
         const where = [];
         const params = [];
         if (level) {
-            if (!LEVELS.includes(level)) fail('Unknown level.');
+            if (!LEVELS.includes(level)) fail(t('Unknown level.'));
             where.push('level = ?');
             params.push(level);
         }
         if (category) {
-            if (!CATEGORIES.includes(category)) fail('Unknown category.');
+            if (!CATEGORIES.includes(category)) fail(t('Unknown category.'));
             where.push('category = ?');
             params.push(category);
         }
@@ -213,7 +214,7 @@ class EmailLogService {
         for (const [value, operator] of [[from, '>='], [to, '<=']]) {
             if (!value) continue;
             const date = new Date(value);
-            if (Number.isNaN(date.getTime())) fail('Invalid date filter.');
+            if (Number.isNaN(date.getTime())) fail(t('Invalid date filter.'));
             where.push(`created_at ${operator} ?`);
             params.push(date);
         }

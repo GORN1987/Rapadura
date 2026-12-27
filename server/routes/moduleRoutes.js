@@ -4,6 +4,7 @@ const moduleController = require('../controllers/moduleController');
 const relationshipController = require('../controllers/relationshipController');
 const templateController = require('../controllers/templateController');
 const uploadService = require('../services/uploadService');
+const { t } = require('../i18n');
 
 const router = express.Router();
 
@@ -16,7 +17,7 @@ const canDelete = checkPermission('delete');
 const canCreateOrUpdate = (req, res, next) => {
     const { tableName } = req.params;
     if (hasModulePermission(req.user, tableName, 'create') || hasModulePermission(req.user, tableName, 'update')) return next();
-    return res.status(403).json({ success: false, message: `Forbidden: You can't add or edit records of the '${tableName}' module.` });
+    return res.status(403).json({ success: false, message: t('Forbidden: You can\'t add or edit records of the \'{tableName}\' module.', { tableName }) });
 };
 
 // --- Schema management (admin only) ---

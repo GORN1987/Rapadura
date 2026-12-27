@@ -1,6 +1,7 @@
 const templateService = require('../services/templateService');
 const reportService = require('../services/reportService');
 const uploadService = require('../services/uploadService');
+const { t } = require('../i18n');
 
 // Invalid input and permission problems are the caller's fault: report them with their own status
 const sendError = (res, error, context) => {
@@ -22,17 +23,17 @@ class TemplateController {
             const templates = await templateService.list(moduleName);
             return res.json({ success: true, templates });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch templates');
+            return sendError(res, error, t('Failed to fetch templates'));
         }
     }
 
     async get(req, res) {
         try {
             const template = await templateService.get(req.params.id);
-            if (!template) return res.status(404).json({ success: false, message: 'Template not found' });
+            if (!template) return res.status(404).json({ success: false, message: t('Template not found') });
             return res.json({ success: true, template });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch template');
+            return sendError(res, error, t('Failed to fetch template'));
         }
     }
 
@@ -41,7 +42,7 @@ class TemplateController {
             const id = await templateService.create(req.body);
             return res.status(201).json({ success: true, id });
         } catch (error) {
-            return sendError(res, error, 'Failed to save template');
+            return sendError(res, error, t('Failed to save template'));
         }
     }
 
@@ -50,7 +51,7 @@ class TemplateController {
             await templateService.update(req.params.id, req.body);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update template');
+            return sendError(res, error, t('Failed to update template'));
         }
     }
 
@@ -59,7 +60,7 @@ class TemplateController {
             await templateService.remove(req.params.id);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete template');
+            return sendError(res, error, t('Failed to delete template'));
         }
     }
 
@@ -69,7 +70,7 @@ class TemplateController {
             const image = await uploadService.saveImage(req.body);
             return res.status(201).json({ success: true, ...image });
         } catch (error) {
-            return sendError(res, error, 'Failed to upload image');
+            return sendError(res, error, t('Failed to upload image'));
         }
     }
 
@@ -79,7 +80,7 @@ class TemplateController {
             const templates = await templateService.listForModule(req.params.tableName);
             return res.json({ success: true, templates });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch module templates');
+            return sendError(res, error, t('Failed to fetch module templates'));
         }
     }
 
@@ -90,7 +91,7 @@ class TemplateController {
             const template = await templateService.render(templateId, tableName, id, req.user);
             return res.json({ success: true, template });
         } catch (error) {
-            return sendError(res, error, 'Failed to render template');
+            return sendError(res, error, t('Failed to render template'));
         }
     }
 }

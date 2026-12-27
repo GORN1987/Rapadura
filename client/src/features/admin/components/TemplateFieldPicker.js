@@ -8,6 +8,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import { fetchTemplateFieldSources } from '../api/templatesApi';
 import { BASE_SOURCE, fieldToken } from '../utils/templateFields';
+import { t } from '../../../i18n';
 
 /**
  * Fields that can be placed in a template of `tableName`: the module's own fields and the fields of
@@ -34,12 +35,12 @@ export default function TemplateFieldPicker({ tableName, onInsert, onInsertAll }
             .then(({ module, links }) => {
                 if (!active) return;
                 const base = module
-                    ? [{ key: BASE_SOURCE, label: `${module.displayName} (this module)`, description: 'Fields of the record', fields: module.fields }]
+                    ? [{ key: BASE_SOURCE, label: t('{displayName} (this module)', { displayName: module.displayName }), description: t('Fields of the record'), fields: module.fields }]
                     : [];
                 setSources([...base, ...links]);
             })
             .catch((err) => {
-                if (active) setError(err.response?.data?.message || 'Failed to load the module fields.');
+                if (active) setError(err.response?.data?.message || t('Failed to load the module fields.'));
             })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
@@ -69,7 +70,7 @@ export default function TemplateFieldPicker({ tableName, onInsert, onInsertAll }
     }, [sources, search]);
 
     if (!tableName) {
-        return <Typography variant="body2" color="text.secondary">Select a module to see the fields you can insert.</Typography>;
+        return <Typography variant="body2" color="text.secondary">{t('Select a module to see the fields you can insert.')}</Typography>;
     }
     if (loading) {
         return <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={24} /></Box>;
@@ -79,11 +80,11 @@ export default function TemplateFieldPicker({ tableName, onInsert, onInsertAll }
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minHeight: 0 }}>
             <Typography variant="body2" color="text.secondary">
-                Click a field to insert it at the cursor. It is replaced by the record's value when the template is used.
+                {t('Click a field to insert it at the cursor. It is replaced by the record\'s value when the template is used.')}
             </Typography>
             <TextField
                 size="small"
-                placeholder="Search fields"
+                placeholder={t('Search fields')}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
@@ -91,7 +92,7 @@ export default function TemplateFieldPicker({ tableName, onInsert, onInsertAll }
 
             <Box sx={{ overflowY: 'auto', minHeight: 0 }}>
                 {groups.length === 0 && (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>No matching fields.</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>{t('No matching fields.')}</Typography>
                 )}
                 {groups.map((group) => (
                     <Accordion
@@ -119,7 +120,7 @@ export default function TemplateFieldPicker({ tableName, onInsert, onInsertAll }
                                     onClick={() => onInsertAll(group.fields)}
                                     sx={{ textTransform: 'none' }}
                                 >
-                                    Insert all {group.fields.length} fields as a table
+                                    {t('Insert all {count} fields as a table', { count: group.fields.length })}
                                 </Button>
                             </Box>
                             <List dense disablePadding>

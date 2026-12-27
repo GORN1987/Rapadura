@@ -1,3 +1,5 @@
+const { t } = require('../i18n');
+
 /*
  * EMAIL fields hold one or more addresses in their column as "primary@x.com, other@y.com": the
  * first address is the primary one. Keeping a plain list lets login (FIND_IN_SET on users.email),
@@ -37,10 +39,10 @@ const normalizeEmailValue = (field, value) => {
     if (isEmpty(value)) return value;
     const addresses = parseEmailList(value);
     const invalid = addresses.find((address) => !isValidEmail(address));
-    if (invalid) throw new Error(`Invalid email address for field "${field}": "${invalid}".`);
+    if (invalid) throw new Error(t('Invalid email address for field "{field}": "{invalid}".', { field, invalid }));
     const stored = addresses.join(SEPARATOR);
     if (stored.length > MAX_LENGTH) {
-        throw new Error(`The email addresses of field "${field}" can't exceed ${MAX_LENGTH} characters in total.`);
+        throw new Error(t('The email addresses of field "{field}" can\'t exceed {maxLength} characters in total.', { field, maxLength: MAX_LENGTH }));
     }
     return stored;
 };

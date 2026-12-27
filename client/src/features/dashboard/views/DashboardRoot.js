@@ -8,6 +8,7 @@ import AssessmentIcon from '@mui/icons-material/Assessment';
 import GroupsIcon from '@mui/icons-material/Groups';
 import DescriptionIcon from '@mui/icons-material/Description';
 import ListAltIcon from '@mui/icons-material/ListAlt';
+import TranslateIcon from '@mui/icons-material/Translate';
 import BugReportIcon from '@mui/icons-material/BugReport';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
@@ -20,6 +21,7 @@ import AiSettingsView from '../../admin/views/AiSettingsView';
 import ModuleBuilderDashboard from '../../admin/views/ModuleBuilderDashboard';
 import TemplateManager from '../../admin/views/TemplateManager';
 import ValueListManager from '../../admin/views/ValueListManager';
+import LanguageManager from '../../admin/views/LanguageManager';
 import EmailListManager from '../../emails/views/EmailListManager';
 import DocumentAiSearchView from '../../documents/views/DocumentAiSearchView';
 import AssistantWidget from '../../assistant/components/AssistantWidget';
@@ -28,69 +30,77 @@ import ReportBuilderView from '../../reports/views/ReportBuilderView';
 import WorkflowListView from '../../workflows/views/WorkflowListView';
 import WorkflowDesignerView from '../../workflows/views/WorkflowDesignerView';
 import api from '../../../api';
+import { moduleLabel, t } from '../../../i18n';
 
 const adminHubOptions = [
     {
         id: 'module_builder',
         path: '/admin/modules',
-        text: 'Module Builder',
-        desc: 'View custom modules list, add new ones, or modify structural database tables schemas.',
+        get text() { return t('Module Builder'); },
+        get desc() { return t('View custom modules list, add new ones, or modify structural database tables schemas.'); },
         icon: <ModuleMgmtIcon sx={{ fontSize: 40, color: '#ec4899' }} />
     },
     {
         id: 'teams',
         path: '/admin/teams',
-        text: 'Teams',
-        desc: 'Manage teams and their members. Records are only visible to users of the teams assigned to them.',
+        get text() { return t('Teams'); },
+        get desc() { return t('Manage teams and their members. Records are only visible to users of the teams assigned to them.'); },
         icon: <GroupsIcon sx={{ fontSize: 40, color: '#0ea5e9' }} />
     },
     {
         id: 'templates',
         path: '/admin/templates',
-        text: 'Templates',
-        desc: 'Design HTML documents for a module, filled with the values of the record they are opened from.',
+        get text() { return t('Templates'); },
+        get desc() { return t('Design HTML documents for a module, filled with the values of the record they are opened from.'); },
         icon: <DescriptionIcon sx={{ fontSize: 40, color: '#10b981' }} />
     },
     {
         id: 'workflows',
         path: '/admin/workflows',
-        text: 'Workflows',
-        desc: 'Draw automations for a module: when a record is saved, change field values, send emails and show messages.',
+        get text() { return t('Workflows'); },
+        get desc() { return t('Draw automations for a module: when a record is saved, change field values, send emails and show messages.'); },
         icon: <AccountTreeIcon sx={{ fontSize: 40, color: '#f97316' }} />
     },
     {
         id: 'value_lists',
         path: '/admin/lists',
-        text: 'List Values',
-        desc: 'Manage the ID → value lists that List fields let users pick from.',
+        get text() { return t('List Values'); },
+        get desc() { return t('Manage the ID → value lists that List fields let users pick from.'); },
         icon: <ListAltIcon sx={{ fontSize: 40, color: '#8b5cf6' }} />
+    },
+    {
+        id: 'languages',
+        path: '/admin/languages',
+        get text() { return t('Languages & Captions'); },
+        get desc() { return t('Choose the system language and change the captions shown in each language.'); },
+        icon: <TranslateIcon sx={{ fontSize: 40, color: '#14b8a6' }} />
     },
     {
         id: 'sync_settings',
         path: '/admin/settings',
-        text: 'Email Settings',
-        desc: 'Configure outbound email (SMTP or Microsoft Exchange) and the IMAP mailbox the inbox sync reads.',
+        get text() { return t('Email Settings'); },
+        get desc() { return t('Configure outbound email (SMTP or Microsoft Exchange) and the IMAP mailbox the inbox sync reads.'); },
         icon: <SyncIcon sx={{ fontSize: 40, color: '#f59e0b' }} />
     },
     {
         id: 'email_logs',
         path: '/admin/email-logs',
-        text: 'Email Logs',
-        desc: 'Diagnose why emails are not sent or synced: setup checks, connection tests and the log of every email error.',
+        get text() { return t('Email Logs'); },
+        get desc() { return t('Diagnose why emails are not sent or synced: setup checks, connection tests and the log of every email error.'); },
         icon: <BugReportIcon sx={{ fontSize: 40, color: '#ef4444' }} />
     },
     {
         id: 'ai_settings',
         path: '/admin/ai-settings',
-        text: 'AI Search Settings',
-        desc: 'Set the Ollama server and models of the email and document AI searches, and the name, avatar and model of the assistant.',
+        get text() { return t('AI Search Settings'); },
+        get desc() { return t('Set the Ollama server and models of the email and document AI searches, and the name, avatar and model of the assistant.'); },
         icon: <AutoAwesomeIcon sx={{ fontSize: 40, color: '#14b8a6' }} />
     },
     {
         id: 'reports',
         path: '/reports',
-        text: 'Report Builder',
-        desc: 'Generate custom dataset queries, filter columns, group data, and export to CSV or PDF.',
+        get text() { return t('Report Builder'); },
+        get desc() { return t('Generate custom dataset queries, filter columns, group data, and export to CSV or PDF.'); },
         icon: <AssessmentIcon sx={{ fontSize: 40, color: '#6366f1' }} />
     },
 ];
@@ -113,7 +123,7 @@ function DynamicModuleRoute({ dynamicModules, modulesLoaded }) {
     if (!currentModule) {
         return (
             <CenteredMessage>
-                <Typography color="text.secondary">Module "{tableName}" was not found.</Typography>
+                <Typography color="text.secondary">{t('Module "{tableName}" was not found.', { tableName })}</Typography>
             </CenteredMessage>
         );
     }
@@ -160,7 +170,7 @@ function DashboardRoot({ user, onLogout }) {
                 <Route path="documents" element={<DocumentAiSearchView />} />
                 <Route
                     path="users/*"
-                    element={<DynamicModuleManager tableName="users" displayName="User Application Accounts" basePath="/users" />}
+                    element={<DynamicModuleManager tableName="users" displayName={moduleLabel('users')} basePath="/users" />}
                 />
                 <Route path="reports/*" element={<ReportBuilderView dynamicModules={dynamicModules} />} />
                 <Route path="admin" element={<AdminHubView options={adminHubOptions} />} />
@@ -170,6 +180,7 @@ function DashboardRoot({ user, onLogout }) {
                 />
                 <Route path="admin/templates/*" element={<TemplateManager dynamicModules={dynamicModules} />} />
                 <Route path="admin/lists" element={<ValueListManager />} />
+                <Route path="admin/languages" element={<LanguageManager />} />
                 <Route path="admin/workflows" element={<WorkflowListView />} />
                 <Route path="admin/workflows/:id" element={<WorkflowDesignerView />} />
                 <Route path="admin/settings" element={<EmailSettingsView />} />
@@ -177,7 +188,7 @@ function DashboardRoot({ user, onLogout }) {
                 <Route path="admin/ai-settings" element={<AiSettingsView />} />
                 <Route
                     path="admin/teams/*"
-                    element={<DynamicModuleManager tableName="teams" displayName="Teams" basePath="/admin/teams" />}
+                    element={<DynamicModuleManager tableName="teams" displayName={moduleLabel('teams')} basePath="/admin/teams" />}
                 />
                 <Route
                     path="modules/:tableName/*"
@@ -187,7 +198,7 @@ function DashboardRoot({ user, onLogout }) {
                     path="*"
                     element={
                         <CenteredMessage>
-                            <Typography color="text.secondary">Page not found.</Typography>
+                            <Typography color="text.secondary">{t('Page not found.')}</Typography>
                         </CenteredMessage>
                     }
                 />

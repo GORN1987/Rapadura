@@ -6,8 +6,10 @@ import EditIcon from '@mui/icons-material/Edit';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PrintIcon from '@mui/icons-material/Print';
 import { ReportChart, ReportTable } from '../components/ReportResults';
+import { optionLabel } from '../utils/reportDefinition';
 import { buildCsv, csvFilename, downloadCsv } from '../../../utils/csvExport';
 import api from '../../../api';
+import { t } from '../../../i18n';
 
 export default function ReportDetailsView({ report, moduleName, onBack, onEdit }) {
     const [result, setResult] = useState({ columns: [], rows: [] });
@@ -22,7 +24,7 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
                 const response = await api.get(`/reports/${report.id}/execute`);
                 setResult({ columns: response.data.columns || [], rows: response.data.rows || [] });
             } catch (err) {
-                setError(err?.response?.data?.message || 'Failed to run this report.');
+                setError(err?.response?.data?.message || t('Failed to run this report.'));
             } finally {
                 setLoading(false);
             }
@@ -37,7 +39,7 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
 
     const handleExportCSV = () => {
         if (!rows.length) return;
-        downloadCsv(csvFilename(report.name || 'report'), buildCsv(columns, rows));
+        downloadCsv(csvFilename(report.name || 'report'), buildCsv(columns, rows, (row, col) => optionLabel(col.options, row[col.key])));
     };
 
     return (
@@ -54,12 +56,12 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
                 }}
             >
                 <Button startIcon={<ArrowBackIcon />} onClick={onBack}>
-                    Back to Reports
+                    {t('Back to Reports')}
                 </Button>
 
                 <Stack direction="row" spacing={1.5} useFlexGap flexWrap="wrap">
                     <Button variant="outlined" startIcon={<EditIcon />} onClick={onEdit}>
-                        Edit
+                        {t('Edit')}
                     </Button>
                     <Button
                         variant="outlined"
@@ -67,7 +69,7 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
                         onClick={handleExportCSV}
                         disabled={loading || rows.length === 0}
                     >
-                        Export CSV
+                        {t('Export CSV')}
                     </Button>
                     <Button
                         variant="contained"
@@ -75,7 +77,7 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
                         onClick={() => window.print()}
                         disabled={loading || rows.length === 0}
                     >
-                        Print / Save PDF
+                        {t('Print / Save PDF')}
                     </Button>
                 </Stack>
             </Box>
@@ -85,11 +87,11 @@ export default function ReportDetailsView({ report, moduleName, onBack, onEdit }
                     <Box>
                         <Typography variant="h5" fontWeight="700">{report.name}</Typography>
                         <Typography variant="body2" color="text.secondary">
-                            Module: {moduleName}
-                            {!loading && !error && ` · ${rows.length} row${rows.length === 1 ? '' : 's'}`}
+                            {t('Module: {moduleName}', { moduleName })}
+                        {!loading && !error && ` · ${rows.length === 1 ? t('1 row') : t('{count} rows', { count: rows.length })}`}
                         </Typography>
                     </Box>
-                    <Chip label={isAggregate ? 'Aggregation' : 'List'} color={isAggregate ? 'secondary' : 'default'} variant="outlined" />
+                    <Chip label={isAggregate ? t('Aggregation') : t('List')} color={isAggregate ? 'secondary' : 'default'} variant="outlined" />
                 </Box>
 
                 {loading && (

@@ -65,7 +65,11 @@ const loadDefinitions = () => {
             if (definition.scope && !['module', 'record'].includes(definition.scope)) {
                 throw new Error(`Module action ${moduleTable}/${file} has an unknown scope "${definition.scope}".`);
             }
-            definitions.push({ adminOnly: true, scope: 'module', ...definition, module: moduleTable });
+            // Copied by descriptor: names and descriptions are getters, translated each time they are read
+            definitions.push(Object.defineProperties({ adminOnly: true, scope: 'module' }, {
+                ...Object.getOwnPropertyDescriptors(definition),
+                module: { value: moduleTable, enumerable: true }
+            }));
         }
     }
     return definitions;

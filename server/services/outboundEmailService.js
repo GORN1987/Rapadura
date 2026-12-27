@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const emailAccountService = require('./emailAccountService');
 const emailLogService = require('./emailLogService');
+const { t } = require('../i18n');
 
 /*
  * Sends the app's mail through an outbound email account (the default one unless another is picked):
@@ -41,7 +42,7 @@ const toAddressList = (value, label) => {
         .map((address) => String(address).trim())
         .filter(Boolean);
     const invalid = list.find((address) => !EMAIL_PATTERN.test(address));
-    if (invalid) fail(`"${invalid}" in ${label} is not an email address.`);
+    if (invalid) fail(t('"{invalid}" in {label} is not an email address.', { invalid, label }));
     return list;
 };
 
@@ -58,7 +59,7 @@ const requestToken = async (account, params) => {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        fail(`Microsoft sign-in failed: ${data.error_description?.split('\r\n')[0] || data.error || response.statusText}`, 502, {
+        fail(t('Microsoft sign-in failed: {error_description}', { error_description: data.error_description?.split('\r\n')[0] || data.error || response.statusText }), 502, {
             details: {
                 httpStatus: response.status,
                 microsoftError: data.error,
@@ -80,7 +81,7 @@ const graphRequest = async (accessToken, path, options = {}) => {
     });
     if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        fail(`Exchange request failed: ${data.error?.message || response.statusText}`, 502, {
+        fail(t('Exchange request failed: {message}', { message: data.error?.message || response.statusText }), 502, {
             details: {
                 httpStatus: response.status,
                 graphPath: path.split('?')[0],
@@ -112,9 +113,9 @@ class OutboundEmailService {
     // Microsoft sign-in page for the Exchange account's saved app registration
     async getExchangeAuthorizeUrl(accountId) {
         const account = await emailAccountService.getForUse('outbound', accountId);
-        if (account.type !== 'exchange') fail(`"${account.name}" is not an Exchange account.`);
+        if (account.type !== 'exchange') fail(t('"{name}" is not an Exchange account.', { name: account.name }));
         if (!account.tenantId || !account.clientId || !account.clientSecret) {
-            fail('Save the tenant ID, client ID and client secret before signing in.');
+            fail(t('Save the tenant ID, client ID and client secret before signing in.'));
         }
 
         const now = Date.now();
@@ -141,9 +142,9 @@ class OutboundEmailService {
         let account = null;
         try {
             if (!state || !pending || pending.expiresAt < Date.now()) {
-                fail('The sign-in expired (or the server restarted during it). Start it again from Email Settings.');
+                fail(t('The sign-in expired (or the server restarted during it). Start it again from Email Settings.'));
             }
-            if (!code) fail('Microsoft did not return an authorization code.');
+            if (!code) fail(t('Microsoft did not return an authorization code.'));
 
             account = await emailAccountService.getForUse('outbound', pending.accountId);
             const tokens = await requestToken(account, {
@@ -151,7 +152,7 @@ class OutboundEmailService {
                 code,
                 redirect_uri: this.getExchangeRedirectUri()
             });
-            if (!tokens.refresh_token) fail('Microsoft did not return a refresh token (is offline_access granted?).');
+            if (!tokens.refresh_token) fail(t('Microsoft did not return a refresh token (is offline_access granted?).'));
 
             const me = await graphRequest(tokens.access_token, '/me?$select=mail,userPrincipalName');
             const mailbox = me?.mail || me?.userPrincipalName || '';
@@ -183,7 +184,7 @@ class OutboundEmailService {
     }
 
     async getExchangeAccessToken(account) {
-        if (!account.refreshToken) fail(`No Microsoft account is signed in for "${account.name}". Sign in from Email Settings.`);
+        if (!account.refreshToken) fail(t('No Microsoft account is signed in for "{name}". Sign in from Email Settings.', { name: account.name }));
         const cached = accessTokens.get(account.id);
         if (cached?.refreshToken === account.refreshToken && cached.expiresAt > Date.now()) return cached.token;
 
@@ -210,7 +211,7 @@ class OutboundEmailService {
     // Sends through Microsoft Graph as the signed-in mailbox; resolves to the From address
     async sendWithExchange(account, { to, cc, bcc, subject, text, html }, track) {
         if (!account.clientSecret) {
-            fail(`The client secret of "${account.name}" can't be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.`);
+            fail(t('The client secret of "{name}" can\'t be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.', { name: account.name }));
         }
         track('token');
         const accessToken = await this.getExchangeAccessToken(account);
@@ -240,7 +241,7 @@ class OutboundEmailService {
     // Sends through the SMTP server; resolves to { from, info } (info: the server's answer)
     async sendWithSmtp(account, { to, cc, bcc, subject, text, html }, track) {
         if (account.username && !account.password) {
-            fail(`The SMTP password of "${account.name}" can't be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.`);
+            fail(t('The SMTP password of "{name}" can\'t be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.', { name: account.name }));
         }
         track('send');
         const from = account.fromName ? { name: account.fromName, address: account.fromAddress } : account.fromAddress;
@@ -252,7 +253,7 @@ class OutboundEmailService {
                 info: { messageId: info.messageId, response: info.response, accepted: info.accepted, rejected: info.rejected }
             };
         } catch (err) {
-            return fail(`SMTP server refused the message: ${err.message}`, 502, { cause: err });
+            return fail(t('SMTP server refused the message: {message}', { message: err.message }), 502, { cause: err });
         } finally {
             transport.close();
         }
@@ -291,7 +292,7 @@ class OutboundEmailService {
             const to = toAddressList(message.to, 'To');
             const cc = toAddressList(message.cc, 'Cc');
             const bcc = toAddressList(message.bcc, 'Bcc');
-            if (!to.length) fail('Enter at least one recipient.');
+            if (!to.length) fail(t('Enter at least one recipient.'));
             const subject = String(message.subject ?? '');
 
             track('account');
@@ -326,9 +327,9 @@ class OutboundEmailService {
     sendTestEmail(accountId, to) {
         return this.sendMail({
             to,
-            subject: 'Test email from Email Scraper',
-            text: 'This message confirms that the outbound email account works.',
-            html: '<p>This message confirms that the <strong>outbound email account</strong> works.</p>'
+            subject: t('Test email from Rapadura CRM'),
+            text: t('This message confirms that the outbound email account works.'),
+            html: `<p>${t('This message confirms that the outbound email account works.')}</p>`
         }, accountId, { source: 'test' });
     }
 }

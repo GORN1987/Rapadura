@@ -15,16 +15,16 @@ import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
 import {
     fetchModuleRelationships, updateRelationshipSubpanels, deleteRelationship
 } from '../api/relationshipsApi';
+import { fieldLabel, t } from '../../../i18n';
 
 const BASE_PATH = '/admin/modules';
 
 const TYPE_LABELS = {
-    one_to_one: 'One to One',
-    one_to_many: 'One to Many',
-    many_to_many: 'Many to Many'
+    get one_to_one() { return t('One to One'); },
+    get one_to_many() { return t('One to Many'); },
+    get many_to_many() { return t('Many to Many'); }
 };
 
-const humanize = (name = '') => name.replace(/_/g, ' ');
 
 // Sentence describing the relationship from the point of view of the module being configured
 const describeRelationship = (rel, currentTable) => {
@@ -33,44 +33,44 @@ const describeRelationship = (rel, currentTable) => {
 
     if (type === 'many_to_many') {
         return isPrimary
-            ? `Each ${primary} can be linked to many ${related} records, and vice versa.`
-            : `Each ${related} can be linked to many ${primary} records, and vice versa.`;
+            ? t('Each {primary} can be linked to many {related} records, and vice versa.', { primary, related })
+            : t('Each {related} can be linked to many {primary} records, and vice versa.', { related, primary });
     }
     if (type === 'one_to_one') {
         return isPrimary
-            ? `Each ${primary} has at most one ${related}.`
-            : `Each ${related} belongs to one ${primary}.`;
+            ? t('Each {primary} has at most one {related}.', { primary, related })
+            : t('Each {related} belongs to one {primary}.', { related, primary });
     }
     return isPrimary
-        ? `Each ${primary} has many ${related} records.`
-        : `Each ${related} belongs to one ${primary}.`;
+        ? t('Each {primary} has many {related} records.', { primary, related })
+        : t('Each {related} belongs to one {primary}.', { related, primary });
 };
 
-const SubpanelSettings = ({ title, description, value, columnOptions, onChange }) => (
+const SubpanelSettings = ({ tableName, title, description, value, columnOptions, onChange }) => (
     <Box sx={{ p: 2, bgcolor: 'surface.subtle', borderRadius: '8px', border: (theme) => `1px solid ${theme.palette.divider}` }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
             <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 700, textTransform: 'capitalize' }}>{title}</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700 }}>{title}</Typography>
                 <Typography variant="caption" color="text.secondary">{description}</Typography>
             </Box>
             <FormControlLabel
                 control={<Switch checked={value.visible} onChange={(e) => onChange({ ...value, visible: e.target.checked })} />}
-                label={value.visible ? 'Shown' : 'Hidden'}
+                label={value.visible ? t('Shown') : t('Hidden')}
                 sx={{ mr: 0, flexShrink: 0 }}
             />
         </Box>
 
         <FormControl fullWidth size="small" sx={{ mt: 2 }} disabled={!value.visible}>
-            <InputLabel>Columns</InputLabel>
+            <InputLabel>{t('Columns')}</InputLabel>
             <Select
                 multiple
                 value={value.columns}
                 onChange={(e) => onChange({ ...value, columns: e.target.value })}
-                input={<OutlinedInput label="Columns" />}
+                input={<OutlinedInput label={t('Columns')} />}
                 renderValue={(selected) => (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
                         {selected.map((name) => (
-                            <Chip key={name} label={humanize(name)} size="small" sx={{ textTransform: 'capitalize' }} />
+                            <Chip key={name} label={fieldLabel(tableName, name)} size="small" />
                         ))}
                     </Box>
                 )}
@@ -79,9 +79,8 @@ const SubpanelSettings = ({ title, description, value, columnOptions, onChange }
                     <MenuItem key={col.name} value={col.name}>
                         <Checkbox size="small" checked={value.columns.includes(col.name)} />
                         <ListItemText
-                            primary={humanize(col.name)}
+                            primary={fieldLabel(tableName, col.name)}
                             secondary={col.type}
-                            slotProps={{ primary: { sx: { textTransform: 'capitalize' } } }}
                         />
                     </MenuItem>
                 ))}
@@ -89,8 +88,8 @@ const SubpanelSettings = ({ title, description, value, columnOptions, onChange }
         </FormControl>
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
             {value.columns.length
-                ? 'Columns are shown in the order they were selected. The record ID is always shown.'
-                : 'No columns selected: the most descriptive columns are picked automatically.'}
+                ? t('Columns are shown in the order they were selected. The record ID is always shown.')
+                : t('No columns selected: the most descriptive columns are picked automatically.')}
         </Typography>
     </Box>
 );
@@ -113,8 +112,9 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
         const targetName = side === 'primary' ? rel.relatedDisplayName : rel.primaryDisplayName;
         return {
             side,
-            title: `Subpanel on ${ownerName} records`,
-            description: `Lists the related ${targetName} records.`,
+            title: t('Subpanel on {ownerName} records', { ownerName }),
+            description: t('Lists the related {targetName} records.', { targetName }),
+            targetTable,
             columnOptions: (moduleColumns[targetTable] || []).filter((col) => !(isLinkField && col.name === rel.fkField))
         };
     });
@@ -123,10 +123,10 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
         setSaving(true);
         try {
             await updateRelationshipSubpanels(rel.id, draft);
-            notify('Subpanel settings saved.');
+            notify(t('Subpanel settings saved.'));
             onSaved();
         } catch (err) {
-            notify(err.response?.data?.message || 'Failed to save subpanel settings.', 'error');
+            notify(err.response?.data?.message || t('Failed to save subpanel settings.'), 'error');
         } finally {
             setSaving(false);
         }
@@ -134,11 +134,11 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
 
     const handleDelete = async () => {
         const confirmed = await confirm({
-            title: 'Delete this relationship?',
+            title: t('Delete this relationship?'),
             message: isLinkField
-                ? `The link field "${rel.fkField}" will be removed from ${rel.relatedDisplayName}, including all of its stored links. This cannot be undone.`
-                : `The join table "${rel.joinTable}" and all links between ${rel.primaryDisplayName} and ${rel.relatedDisplayName} records will be removed. This cannot be undone.`,
-            confirmText: 'Delete Relationship',
+                ? t('The link field "{fkField}" will be removed from {relatedDisplayName}, including all of its stored links. This cannot be undone.', { fkField: rel.fkField, relatedDisplayName: rel.relatedDisplayName })
+                : t('The join table "{joinTable}" and all links between {primaryDisplayName} and {relatedDisplayName} records will be removed. This cannot be undone.', { joinTable: rel.joinTable, primaryDisplayName: rel.primaryDisplayName, relatedDisplayName: rel.relatedDisplayName }),
+            confirmText: t('Delete Relationship'),
             tone: 'danger'
         });
         if (!confirmed) return;
@@ -146,10 +146,10 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
         setDeleting(true);
         try {
             await deleteRelationship(rel.id);
-            notify('Relationship deleted.');
+            notify(t('Relationship deleted.'));
             onDeleted();
         } catch (err) {
-            notify(err.response?.data?.message || 'Failed to delete relationship.', 'error');
+            notify(err.response?.data?.message || t('Failed to delete relationship.'), 'error');
             setDeleting(false);
         }
     };
@@ -160,7 +160,7 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
                 <Box sx={{ minWidth: 0 }}>
                     <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1, flexWrap: 'wrap' }}>
                         <Chip label={TYPE_LABELS[rel.type] || rel.type} size="small" color="secondary" sx={{ fontWeight: 600 }} />
-                        <Typography variant="subtitle1" sx={{ fontWeight: 700, textTransform: 'capitalize' }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                             {rel.primaryDisplayName} {rel.type === 'many_to_many' ? '↔' : '→'} {rel.relatedDisplayName}
                         </Typography>
                     </Stack>
@@ -168,15 +168,15 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
                         {describeRelationship(rel, currentTable)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                        {isLinkField ? 'Link field: ' : 'Join table: '}
+                        {isLinkField ? t('Link field: ') : t('Join table: ')}
                         <Box component="span" sx={{ fontFamily: 'monospace' }}>
                             {isLinkField ? `${rel.relatedTable}.${rel.fkField}` : rel.joinTable}
                         </Box>
-                        {rel.isRequired && ' (required)'}
+                        {rel.isRequired && t(' (required)')}
                     </Typography>
                 </Box>
                 {rel.isSystem ? (
-                    <Chip label="System" size="small" color="primary" variant="outlined" sx={{ flexShrink: 0 }} />
+                    <Chip label={t('System')} size="small" color="primary" variant="outlined" sx={{ flexShrink: 0 }} />
                 ) : (
                     <Button
                         color="error"
@@ -187,7 +187,7 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
                         disabled={deleting}
                         sx={{ textTransform: 'none', flexShrink: 0 }}
                     >
-                        Delete
+                        {t('Delete')}
                     </Button>
                 )}
             </Box>
@@ -195,9 +195,10 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
             <Divider sx={{ my: 2 }} />
 
             <Stack spacing={2}>
-                {sides.map(({ side, title, description, columnOptions }) => (
+                {sides.map(({ side, targetTable, title, description, columnOptions }) => (
                     <SubpanelSettings
                         key={side}
+                        tableName={targetTable}
                         title={title}
                         description={description}
                         value={draft[side]}
@@ -210,7 +211,7 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
                 {isDirty && (
                     <Button color="inherit" onClick={() => setDraft(rel.subpanels)} sx={{ textTransform: 'none' }}>
-                        Discard
+                        {t('Discard')}
                     </Button>
                 )}
                 <Button
@@ -220,7 +221,7 @@ function RelationshipCard({ rel, currentTable, moduleColumns, onSaved, onDeleted
                     disabled={!isDirty || saving}
                     sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none', fontWeight: 600 }}
                 >
-                    Save Subpanel Settings
+                    {t('Save Subpanel Settings')}
                 </Button>
             </Box>
         </Paper>
@@ -250,7 +251,7 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
             setModuleColumns(result.moduleColumns);
         } catch (err) {
             console.error('Failed loading relationships:', err);
-            setLoadError(err.response?.data?.message || 'Failed to load relationships.');
+            setLoadError(err.response?.data?.message || t('Failed to load relationships.'));
         } finally {
             setLoading(false);
         }
@@ -262,7 +263,7 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', my: 6 }}>
                 {modulesLoaded
-                    ? <Typography color="text.secondary">Module "{tableName}" was not found.</Typography>
+                    ? <Typography color="text.secondary">{t('Module "{tableName}" was not found.', { tableName })}</Typography>
                     : <CircularProgress />}
             </Box>
         );
@@ -290,14 +291,14 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
                         onClick={() => navigate(BASE_PATH)}
                         sx={{ textTransform: 'none', borderRadius: '6px' }}
                     >
-                        Back to Modules
+                        {t('Back to Modules')}
                     </Button>
                     <Box>
                         <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-                            Relationships: {currentModule.display_name}
+                            {t('Relationships: {display_name}', { display_name: currentModule.display_name })}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            Link this module to others and choose how related records appear on its records.
+                            {t('Link this module to others and choose how related records appear on its records.')}
                         </Typography>
                     </Box>
                 </Box>
@@ -307,7 +308,7 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
                     onClick={() => setCreateOpen(true)}
                     sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none', flexShrink: 0 }}
                 >
-                    New Relationship
+                    {t('New Relationship')}
                 </Button>
             </Box>
 
@@ -318,7 +319,7 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
             ) : relationships.length === 0 ? (
                 <Paper sx={{ p: 4, textAlign: 'center', borderRadius: '12px' }}>
                     <Typography color="text.secondary">
-                        {currentModule.display_name} has no relationships yet. Click "New Relationship" to create one.
+                        {t('{display_name} has no relationships yet. Click "New Relationship" to create one.', { display_name: currentModule.display_name })}
                     </Typography>
                 </Paper>
             ) : (
@@ -344,7 +345,7 @@ export default function RelationshipManager({ modulesList, modulesLoaded }) {
                 onClose={() => setCreateOpen(false)}
                 onCreated={() => {
                     setCreateOpen(false);
-                    notify('Relationship created.');
+                    notify(t('Relationship created.'));
                     loadRelationships();
                 }}
             />

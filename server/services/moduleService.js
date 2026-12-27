@@ -7,9 +7,11 @@ const listPreferenceService = require('./listPreferenceService');
 const templateService = require('./templateService');
 const uploadService = require('./uploadService');
 const valueListService = require('./valueListService');
+const translationService = require('./translationService');
 const moduleLogicService = require('./moduleLogicService');
 const workflowService = require('./workflowService');
 const { normalizeEmailValue } = require('./emailAddresses');
+const { t } = require('../i18n');
 
 const ALGORITHM = 'aes-256-gcm';
 const RAW_KEY = process.env.ENCRYPTION_KEY || 'd6F3E0a4F1b2C3d4E5f6A7b8C9d0E1f2';
@@ -28,13 +30,13 @@ const DATE_TYPES = ['DATETIME', 'DATE', 'TIMESTAMP'];
 // FILE fields hold the link to a file uploaded to server/upload (/upload/<file name>), nothing else
 const validateFileValue = (field, val) => {
     if (val === '' || val === null || val === undefined || uploadService.isFieldFilePath(val)) return;
-    throw new Error(`Invalid file for field "${field}": upload the file instead of typing its link.`);
+    throw new Error(t('Invalid file for field "{field}": upload the file instead of typing its link.', { field }));
 };
 
 // LIST fields hold the key of one item of their value list
 const validateListValue = (field, val, keys) => {
     if (val === '' || val === null || val === undefined || keys.includes(String(val))) return;
-    throw new Error(`Invalid value for field "${field}": "${val}" is not an item of its list.`);
+    throw new Error(t('Invalid value for field "{field}": "{val}" is not an item of its list.', { field, val }));
 };
 
 // The value list of a LIST field (null for other types); the list must exist
@@ -42,7 +44,7 @@ const resolveListId = async (field) => {
     if (field.type !== 'LIST') return null;
     const listId = Number(field.listId ?? field.list_id);
     if (!Number.isInteger(listId) || !(await valueListService.exists(listId))) {
-        throw new Error(`Choose the value list of the list field "${field.name}".`);
+        throw new Error(t('Choose the value list of the list field "{name}".', { name: field.name }));
     }
     return listId;
 };
@@ -51,7 +53,7 @@ const resolveListId = async (field) => {
 const normalizeIcon = (icon) => {
     if (icon === undefined) return undefined;
     if (icon === null || icon === '') return null;
-    if (typeof icon !== 'string' || !/^[A-Za-z0-9]{1,50}$/.test(icon)) throw new Error(`Invalid module icon: "${icon}"`);
+    if (typeof icon !== 'string' || !/^[A-Za-z0-9]{1,50}$/.test(icon)) throw new Error(t('Invalid module icon: "{icon}"', { icon }));
     return icon;
 };
 
@@ -81,7 +83,7 @@ const normalizeDateValue = (val) => {
     if (val === '' || val === null || val === undefined || val instanceof Date) return val;
     const parsed = new Date(val);
     if (isNaN(parsed.getTime())) {
-        throw new Error(`Invalid date value: "${val}"`);
+        throw new Error(t('Invalid date value: "{val}"', { val }));
     }
     return parsed;
 };
@@ -104,7 +106,7 @@ class ModuleService {
             return `${iv.toString('hex')}:${authTag}:${encrypted}`;
         } catch (err) {
             console.error('Encryption failed:', err);
-            throw new Error('Failed to encrypt sensitive field data.');
+            throw new Error(t('Failed to encrypt sensitive field data.'));
         }
     }
 
@@ -203,7 +205,7 @@ class ModuleService {
      */
     async saveModuleLayout(tableName, layoutObj) {
         if (!validateIdentifier(tableName)) {
-            throw new Error('Invalid table parameter.');
+            throw new Error(t('Invalid table parameter.'));
         }
 
         const layoutJsonString = typeof layoutObj === 'string' ? layoutObj : JSON.stringify(layoutObj);
@@ -223,7 +225,7 @@ class ModuleService {
      */
     async getModuleLayout(tableName) {
         if (!validateIdentifier(tableName)) {
-            throw new Error('Invalid table parameter.');
+            throw new Error(t('Invalid table parameter.'));
         }
 
         const sql = `SELECT layout_json FROM registry_module_layouts WHERE module_table_name = ?`;
@@ -259,7 +261,7 @@ class ModuleService {
 
     async createModuleSchema(displayName, tableName, fields, icon = null) {
         if (!validateIdentifier(tableName)) {
-            throw new Error('Invalid or unsafe module name layout.');
+            throw new Error(t('Invalid or unsafe module name layout.'));
         }
 
         const columnDefinitions = ['`id` INT AUTO_INCREMENT PRIMARY KEY'];
@@ -269,13 +271,13 @@ class ModuleService {
         for (const field of fields) {
             const cleanedName = field.name.trim();
             if (!validateIdentifier(cleanedName)) {
-                throw new Error(`Unsafe field name detected: "${cleanedName}"`);
+                throw new Error(t('Unsafe field name detected: "{cleanedName}"', { cleanedName }));
             }
             if (isReservedField(field) || isSystemField(cleanedName)) {
-                throw new Error(`"${cleanedName}" is a reserved field name.`);
+                throw new Error(t('"{cleanedName}" is a reserved field name.', { cleanedName }));
             }
             if (!VALID_TYPES.includes(field.type)) {
-                throw new Error(`Unauthorized column data type selection: "${field.type}"`);
+                throw new Error(t('Unauthorized column data type selection: "{type}"', { type: field.type }));
             }
             listIds.set(field, await resolveListId(field));
 
@@ -284,7 +286,7 @@ class ModuleService {
 
             if (field.isRelationship || field.type === 'RELATIONSHIP') {
                 if (!validateIdentifier(field.relatedTable)) {
-                    throw new Error(`Invalid related table destination: "${field.relatedTable}"`);
+                    throw new Error(t('Invalid related table destination: "{relatedTable}"', { relatedTable: field.relatedTable }));
                 }
                 // FIXED: Explicit space added around nullConstraint
                 columnDefinitions.push(`\`${cleanedName}\` INT ${nullConstraint}`);
@@ -357,7 +359,7 @@ class ModuleService {
      */
     async getModuleDataAndSchema(tableName, filters = [], { user } = {}) {
         if (!validateIdentifier(tableName)) {
-            throw new Error('Invalid table identifier.');
+            throw new Error(t('Invalid table identifier.'));
         }
 
         // Fetch custom layout configuration
@@ -491,7 +493,7 @@ class ModuleService {
 
     async updateModuleSchema(displayName, tableName, submittedFields, icon) {
         if (!validateIdentifier(tableName)) {
-            throw new Error('Invalid table identifier parameters.');
+            throw new Error(t('Invalid table identifier parameters.'));
         }
         const moduleIcon = normalizeIcon(icon);
 
@@ -526,7 +528,7 @@ class ModuleService {
             const showInList = field.showInList ?? field.show_in_list ?? field.in_list_view ?? true;
 
             if (!validateIdentifier(cleanedName)) {
-                throw new Error(`Unsafe field name detected: "${cleanedName}"`);
+                throw new Error(t('Unsafe field name detected: "{cleanedName}"', { cleanedName }));
             }
 
             const insertFieldSql = `
@@ -556,7 +558,7 @@ class ModuleService {
                 
                 if (isRel && field.relatedTable) {
                     if (!validateIdentifier(field.relatedTable)) {
-                        throw new Error(`Invalid related table destination: "${field.relatedTable}"`);
+                        throw new Error(t('Invalid related table destination: "{relatedTable}"', { relatedTable: field.relatedTable }));
                     }
                     foreignKeysToCreate.push(
                         `ADD CONSTRAINT \`fk_${tableName}_${cleanedName}_${Date.now()}\` FOREIGN KEY (\`${cleanedName}\`) REFERENCES \`${field.relatedTable}\`(\`id\`) ON DELETE SET NULL`
@@ -588,11 +590,11 @@ class ModuleService {
      * (relationshipService.deleteRelationship); leftover foreign keys pointing at the table are dropped.
      */
     async deleteModuleSchema(tableName) {
-        if (!validateIdentifier(tableName)) throw new Error('Invalid table identifier.');
+        if (!validateIdentifier(tableName)) throw new Error(t('Invalid table identifier.'));
 
         const modules = await executeQuery('SELECT is_system FROM registry_modules WHERE table_name = ?', [tableName]);
-        if (!modules.length) throw new Error(`Module "${tableName}" does not exist.`);
-        if (modules[0].is_system) throw new Error('System modules cannot be deleted.');
+        if (!modules.length) throw new Error(t('Module "{tableName}" does not exist.', { tableName }));
+        if (modules[0].is_system) throw new Error(t('System modules cannot be deleted.'));
 
         const inboundKeys = await listForeignKeys({ referencedTable: tableName, excludeTable: tableName });
         for (const { tableName: owner, name } of inboundKeys) {
@@ -610,6 +612,7 @@ class ModuleService {
         await executeQuery('DELETE FROM saved_reports WHERE module_name = ?', [tableName]);
         await templateService.deleteModuleTemplates(tableName);
         await workflowService.deleteModuleWorkflows(tableName);
+        await translationService.deleteModuleCaptions(tableName);
 
         const dashboards = await executeQuery('SELECT id, dashlets_config FROM user_dashboards');
         for (const dashboard of dashboards) {
@@ -634,11 +637,11 @@ class ModuleService {
     }
 
     async deleteModuleRecord(tableName, recordId) {
-        if (!validateIdentifier(tableName)) throw new Error('Invalid table.');
-        if (!Number.isInteger(Number(recordId))) throw new Error('Record ID must be an integer.');
+        if (!validateIdentifier(tableName)) throw new Error(t('Invalid table.'));
+        if (!Number.isInteger(Number(recordId))) throw new Error(t('Record ID must be an integer.'));
 
         if (tableName === teamService.TEAMS_TABLE && Number(recordId) === await teamService.getGlobalTeamId()) {
-            throw new Error('The Global team cannot be deleted.');
+            throw new Error(t('The Global team cannot be deleted.'));
         }
 
         if (dialect === 'mssql') await this.releaseLinksTo(tableName, Number(recordId));
@@ -695,7 +698,7 @@ class ModuleService {
      * The result carries workflowMessages: messages of the workflows to show the user.
      */
     async insertModuleRecord(tableName, rawRecordData, { user, skipWorkflows = false } = {}) {
-        if (!validateIdentifier(tableName)) throw new Error('Unsafe table identifier.');
+        if (!validateIdentifier(tableName)) throw new Error(t('Unsafe table identifier.'));
 
         const { teams, data: submittedData } = extractTeams(rawRecordData);
         const recordData = await this.applyLayoutConstraints(tableName, submittedData, false);
@@ -710,11 +713,11 @@ class ModuleService {
         });
 
         if (fields.length === 0) {
-            throw new Error('Cannot insert record: No valid columns matching module schema were provided.');
+            throw new Error(t('Cannot insert record: No valid columns matching module schema were provided.'));
         }
 
         for (const field of fields) {
-            if (!validateIdentifier(field)) throw new Error(`Unsafe column injection: "${field}"`);
+            if (!validateIdentifier(field)) throw new Error(t('Unsafe column injection: "{field}"', { field }));
         }
 
         const passwordFields = registeredFields.filter(f => f.field_type === 'PASSWORD').map(f => f.field_name.toLowerCase());
@@ -773,8 +776,8 @@ class ModuleService {
      * The result carries workflowMessages: messages of the workflows to show the user.
      */
     async updateModuleRecord(tableName, recordId, rawRecordData, { user, skipWorkflows = false, ignoreReadOnly = false } = {}) {
-        if (!validateIdentifier(tableName)) throw new Error('Unsafe table identifier.');
-        if (!Number.isInteger(Number(recordId))) throw new Error('Record ID must be an integer.');
+        if (!validateIdentifier(tableName)) throw new Error(t('Unsafe table identifier.'));
+        if (!Number.isInteger(Number(recordId))) throw new Error(t('Record ID must be an integer.'));
 
         const { teams, data: submittedData } = extractTeams(rawRecordData);
         const recordData = await this.applyLayoutConstraints(tableName, submittedData, true, { ignoreReadOnly });
@@ -809,11 +812,11 @@ class ModuleService {
         }
 
         if (fields.length === 0) {
-            throw new Error('Cannot update record: No valid columns matching module schema were provided.');
+            throw new Error(t('Cannot update record: No valid columns matching module schema were provided.'));
         }
 
         for (const field of fields) {
-            if (!validateIdentifier(field)) throw new Error(`Unsafe column injection: "${field}"`);
+            if (!validateIdentifier(field)) throw new Error(t('Unsafe column injection: "{field}"', { field }));
         }
 
         const dateFields = registeredFields.filter(f => DATE_TYPES.includes(String(f.field_type).toUpperCase())).map(f => f.field_name.toLowerCase());

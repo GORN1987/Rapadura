@@ -14,6 +14,7 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import RelationshipPickerModal from './RelationshipPickerModal';
+import { t } from '../../../i18n';
 
 // Aggressive relationship detection
 const checkIsRelationship = (col) => {
@@ -143,7 +144,7 @@ export default function CreateRecordModal({
       const currentValue = formData[fieldKey];
       const displayValue =
         currentValue !== null && currentValue !== undefined && currentValue !== ''
-          ? `Record #${currentValue}`
+          ? t('Record #{currentValue}', { currentValue })
           : '';
 
       return (
@@ -151,7 +152,7 @@ export default function CreateRecordModal({
           key={fieldKey}
           label={label}
           value={displayValue}
-          placeholder={`Click search to select from ${getTargetTable(col)}`}
+          placeholder={t('Click search to select from {col}', { col: getTargetTable(col) })}
           fullWidth
           required={Boolean(col.isRequired)}
           onClick={() => handleOpenPicker(col)}
@@ -183,7 +184,7 @@ export default function CreateRecordModal({
         <TextField
           key={fieldKey}
           label={label}
-          value={formData[fieldKey] || '(Auto Generated)'}
+          value={formData[fieldKey] || t('(Auto Generated)')}
           disabled
           fullWidth
         />
@@ -240,7 +241,7 @@ export default function CreateRecordModal({
     <>
       <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth sx={{ zIndex: 1300 }}>
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          New {tableName || 'Record'}
+          {t('New {tableName}', { tableName: tableName || t('Record') })}
           <IconButton onClick={onClose} size="small">
             <CloseIcon />
           </IconButton>
@@ -260,10 +261,10 @@ export default function CreateRecordModal({
 
           <DialogActions sx={{ px: 3, py: 2 }}>
             <Button onClick={onClose} color="inherit" disabled={submitting}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" variant="contained" color="primary" disabled={submitting}>
-              {submitting ? <CircularProgress size={24} /> : 'Save Changes'}
+              {submitting ? <CircularProgress size={24} /> : t('Save Changes')}
             </Button>
           </DialogActions>
         </form>

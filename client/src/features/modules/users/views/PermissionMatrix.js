@@ -6,6 +6,7 @@ import {
 } from '@mui/material';
 import { Save as SaveIcon, Refresh as RefreshIcon } from '@mui/icons-material';
 import api from '../../../../api';
+import { t } from '../../../../i18n';
 
 function PermissionMatrix({ record, recordId }) {
   const userId = recordId || record?.id;
@@ -76,7 +77,7 @@ function PermissionMatrix({ record, recordId }) {
       setPermissions(permMap);
     } catch (err) {
       console.error('Failed to load permission matrix data:', err);
-      setFeedback({ severity: 'error', message: 'Failed to load permission details.' });
+      setFeedback({ severity: 'error', message: t('Failed to load permission details.') });
     } finally {
       setLoading(false);
     }
@@ -130,10 +131,10 @@ function PermissionMatrix({ record, recordId }) {
       }));
 
       await api.put(`users/${userId}/permissions`, { permissions: payload });
-      setFeedback({ severity: 'success', message: 'Permissions saved successfully!' });
+      setFeedback({ severity: 'success', message: t('Permissions saved successfully!') });
     } catch (err) {
       console.error('Failed to save permission matrix:', err);
-      setFeedback({ severity: 'error', message: 'Failed to save permissions.' });
+      setFeedback({ severity: 'error', message: t('Failed to save permissions.') });
     } finally {
       setSaving(false);
     }
@@ -142,7 +143,7 @@ function PermissionMatrix({ record, recordId }) {
   if (!userId) {
     return (
       <Box sx={{ p: { xs: 0, sm: 3 } }}>
-        <Alert severity="warning">Save the user record before configuring module permissions.</Alert>
+        <Alert severity="warning">{t('Save the user record before configuring module permissions.')}</Alert>
       </Box>
     );
   }
@@ -161,10 +162,10 @@ function PermissionMatrix({ record, recordId }) {
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 3 }}>
         <Box>
           <Typography variant="h6" fontWeight="bold">
-            Access Control Matrix
+            {t('Access Control Matrix')}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Grant or revoke CRUD permissions per dynamic module for this user.
+            {t('Grant or revoke CRUD permissions per dynamic module for this user.')}
           </Typography>
         </Box>
         <Stack direction="row" spacing={2}>
@@ -175,7 +176,7 @@ function PermissionMatrix({ record, recordId }) {
             onClick={fetchMatrixData}
             disabled={saving}
           >
-            Reload
+            {t('Reload')}
           </Button>
           <Button
             variant="contained"
@@ -185,7 +186,7 @@ function PermissionMatrix({ record, recordId }) {
             disabled={saving}
             sx={{ bgcolor: 'primary.main' }}
           >
-            {saving ? 'Saving...' : 'Save Matrix'}
+            {saving ? t('Saving...') : t('Save Matrix')}
           </Button>
         </Stack>
       </Stack>
@@ -201,12 +202,12 @@ function PermissionMatrix({ record, recordId }) {
         <Table sx={{ minWidth: 650 }}>
           <TableHead sx={{ bgcolor: 'surface.subtle' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 'bold' }}>Module / Table</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 'bold' }}>List / View Records</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 'bold' }}>Create / Add Records</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 'bold' }}>Edit / Update Records</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 'bold' }}>Delete Records</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 'bold' }}>Full Access</TableCell>
+              <TableCell sx={{ fontWeight: 'bold' }}>{t('Module / Table')}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 'bold' }}>{t('List / View Records')}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 'bold' }}>{t('Create / Add Records')}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 'bold' }}>{t('Edit / Update Records')}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 'bold' }}>{t('Delete Records')}</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 'bold' }}>{t('Full Access')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>

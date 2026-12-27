@@ -5,6 +5,7 @@ const valueListService = require('../../services/valueListService');
 const { hasModulePermission } = require('../../middlewares/authorizeModule');
 const ModuleActionError = require('../ModuleActionError');
 const { getModuleFields, buildInputs, collectValues, recordLabel, describeValues } = require('../formFields');
+const { t } = require('../../i18n');
 
 /*
  * Converts a lead into an account, a contact and an opportunity, in steps:
@@ -67,11 +68,11 @@ const contactSpecs = (lead) => [
 ];
 
 const opportunitySpecs = (lead) => [
-    { name: 'name', default: `${lead.account_name || fullName(lead) || `Lead #${lead.id}`} - Opportunity`, required: true },
-    { name: 'amount', helperText: 'Expected value of the deal.' },
+    { name: 'name', default: `${lead.account_name || fullName(lead) || t('Lead #{id}', { id: lead.id })} - ${t('Opportunity')}`, required: true },
+    { name: 'amount', helperText: t('Expected value of the deal.') },
     { name: 'expected_close_date', default: addDays(30) },
     { name: 'sales_stage', default: 'prospecting' },
-    { name: 'probability', default: 10, label: 'Probability (%)' },
+    { name: 'probability', default: 10, label: t('Probability (%)') },
     { name: 'opportunity_type', default: 'new_business' },
     { name: 'lead_source', default: lead.lead_source },
     { name: 'next_step' },
@@ -91,33 +92,33 @@ const TARGETS = [
     {
         key: 'account',
         tableName: 'accounts',
-        label: 'Account',
+        get label() { return t('Account'); },
         specs: accountSpecs,
         modes: [
-            { value: MODES.new, label: 'Create a new account' },
-            { value: MODES.existing, label: 'Link an existing account' },
-            { value: MODES.skip, label: "Don't create an account" }
+            { value: MODES.new, get label() { return t('Create a new account'); } },
+            { value: MODES.existing, get label() { return t('Link an existing account'); } },
+            { value: MODES.skip, get label() { return t('Don\'t create an account'); } }
         ]
     },
     {
         key: 'contact',
         tableName: 'contacts',
-        label: 'Contact',
+        get label() { return t('Contact'); },
         specs: contactSpecs,
         modes: [
-            { value: MODES.new, label: 'Create a new contact' },
-            { value: MODES.existing, label: 'Link an existing contact' },
-            { value: MODES.skip, label: "Don't create a contact" }
+            { value: MODES.new, get label() { return t('Create a new contact'); } },
+            { value: MODES.existing, get label() { return t('Link an existing contact'); } },
+            { value: MODES.skip, get label() { return t('Don\'t create a contact'); } }
         ]
     },
     {
         key: 'opportunity',
         tableName: 'opportunities',
-        label: 'Opportunity',
+        get label() { return t('Opportunity'); },
         specs: opportunitySpecs,
         modes: [
-            { value: MODES.new, label: 'Create a new opportunity' },
-            { value: MODES.skip, label: "Don't create an opportunity" }
+            { value: MODES.new, get label() { return t('Create a new opportunity'); } },
+            { value: MODES.skip, get label() { return t('Don\'t create an opportunity'); } }
         ]
     }
 ];
@@ -168,27 +169,27 @@ const targetFields = (target) => async ({ record: lead, user }) => {
 
     const fields = [{
         key: modeKey(target),
-        label: `What to do with the ${target.label.toLowerCase()}`,
+        label: t('What to do with the {label}', { label: target.label.toLowerCase() }),
         type: 'select',
         options: modes,
         default: modes.some((option) => option.value === mode) ? mode : MODES.skip,
         required: true,
         wide: true,
-        helperText: !canCreate ? `You cannot create ${target.tableName}, so only linking is offered.` : undefined
+        helperText: !canCreate ? t('You cannot create {tableName}, so only linking is offered.', { tableName: target.tableName }) : undefined
     }];
 
     if (target.modes.some((option) => option.value === MODES.existing)) {
         fields.push({
             key: existingKey(target),
-            label: `Existing ${target.label}`,
+            label: t('Existing {label}', { label: target.label }),
             type: 'record',
             relatedTable: target.tableName,
             default: matches[target.key] || '',
             required: true,
             showWhen: { field: modeKey(target), equals: MODES.existing },
             helperText: matches[target.key]
-                ? `A matching ${target.label.toLowerCase()} was found and selected; pick another one if needed.`
-                : `Pick the ${target.label.toLowerCase()} to link the lead to.`
+                ? t('A matching {label} was found and selected; pick another one if needed.', { label: target.label.toLowerCase() })
+                : t('Pick the {label} to link the lead to.', { label: target.label.toLowerCase() })
         });
     }
 
@@ -226,7 +227,7 @@ const buildPlan = async ({ record: lead, input, user }) => {
         }
         const mode = input[modeKey(target)] || MODES.skip;
         if (!target.modes.some((option) => option.value === mode)) {
-            throw new ModuleActionError(`Choose what to do with the ${target.label.toLowerCase()}.`);
+            throw new ModuleActionError(t('Choose what to do with the {label}.', { label: target.label.toLowerCase() }));
         }
         const moduleFields = await getModuleFields(target.tableName);
         for (const name of AUTO_LINK_FIELDS[target.tableName]) moduleFields.delete(name);
@@ -234,21 +235,21 @@ const buildPlan = async ({ record: lead, input, user }) => {
 
         if (mode === MODES.new) {
             if (!hasModulePermission(user, target.tableName, 'create')) {
-                throw new ModuleActionError(`You cannot create ${target.tableName}.`, 403);
+                throw new ModuleActionError(t('You cannot create {tableName}.', { tableName: target.tableName }), 403);
             }
             const { values, missing } = collectValues(moduleFields, input, prefixOf(target));
             if (missing.length) {
-                throw new ModuleActionError(`${target.label}: fill in ${missing.join(', ')}.`);
+                throw new ModuleActionError(t('{label}: fill in {missing}.', { label: target.label, missing: missing.join(', ') }));
             }
             if (target.key === 'opportunity' && values.probability !== undefined
                 && (values.probability < 0 || values.probability > 100)) {
-                throw new ModuleActionError('Opportunity: Probability must be between 0 and 100.');
+                throw new ModuleActionError(t('Opportunity: Probability must be between 0 and 100.'));
             }
             step.values = values;
         } else if (mode === MODES.existing) {
             const id = Number(input[existingKey(target)]);
             const existing = Number.isInteger(id) && id > 0 ? await readableRecord(target.tableName, id, user) : null;
-            if (!existing) throw new ModuleActionError(`Choose the existing ${target.label.toLowerCase()} to link.`);
+            if (!existing) throw new ModuleActionError(t('Choose the existing {label} to link.', { label: target.label.toLowerCase() }));
             step.id = existing.id;
             step.label = await recordLabel(target.tableName, existing.id);
         }
@@ -256,22 +257,22 @@ const buildPlan = async ({ record: lead, input, user }) => {
     }
 
     if (TARGETS.every((target) => plan[target.key].mode === MODES.skip)) {
-        throw new ModuleActionError('Choose at least one record to create or link.');
+        throw new ModuleActionError(t('Choose at least one record to create or link.'));
     }
 
     // Possible duplicates and loose ends, shown on the review step
     const matches = await findMatches(lead);
     if (isConverted(lead)) {
-        plan.warnings.push('This lead was already converted. Converting it again creates new records and replaces its conversion links.');
+        plan.warnings.push(t('This lead was already converted. Converting it again creates new records and replaces its conversion links.'));
     }
     if (plan.account.mode === MODES.new && matches.account) {
-        plan.warnings.push(`An account named "${lead.account_name}" already exists (#${matches.account}). Consider linking it instead.`);
+        plan.warnings.push(t('An account named "{account_name}" already exists (#{account}). Consider linking it instead.', { account_name: lead.account_name, account: matches.account }));
     }
     if (plan.contact.mode === MODES.new && matches.contact) {
-        plan.warnings.push(`A contact with the email ${lead.email} already exists (#${matches.contact}). Consider linking it instead.`);
+        plan.warnings.push(t('A contact with the email {email} already exists (#{contact}). Consider linking it instead.', { email: lead.email, contact: matches.contact }));
     }
     if (plan.opportunity.mode === MODES.new && plan.account.mode === MODES.skip) {
-        plan.warnings.push('The opportunity will not be linked to an account.');
+        plan.warnings.push(t('The opportunity will not be linked to an account.'));
     }
 
     plan.lead = await buildLeadUpdate(plan);
@@ -306,17 +307,18 @@ const buildLeadUpdate = async (plan) => {
 };
 
 const SECTION_SUBTITLES = {
-    [MODES.new]: (target, step) => `A new ${target.label.toLowerCase()} will be created${step.values.name ? `: "${step.values.name}"` : ''}.`,
-    [MODES.existing]: (target, step) => `The lead will be linked to the existing ${target.label.toLowerCase()} "${step.label}" (#${step.id}).`,
-    [MODES.skip]: (target) => `No ${target.label.toLowerCase()} will be created or linked.`
+    [MODES.new]: (target, step) => step.values.name ? t('A new {label} will be created: "{name}".', { label: target.label.toLowerCase(), name: step.values.name }) : t('A new {label} will be created.', { label: target.label.toLowerCase() }),
+    [MODES.existing]: (target, step) => t('The lead will be linked to the existing {label} "{label2}" (#{id}).', { label: target.label.toLowerCase(), label2: step.label, id: step.id }),
+    [MODES.skip]: (target) => t('No {label} will be created or linked.', { label: target.label.toLowerCase() })
 };
 
 const preview = async (context) => {
     const plan = await buildPlan(context);
     const sections = [];
+    const labelFor = (key) => TARGETS.find((item) => item.key === key).label.toLowerCase();
     const describe = (key) => {
         const step = plan[key];
-        if (step.mode === MODES.new) return `the new ${key}`;
+        if (step.mode === MODES.new) return t('the new {record}', { record: labelFor(key) });
         if (step.mode === MODES.existing) return `"${step.label}" (#${step.id})`;
         return null;
     };
@@ -326,11 +328,13 @@ const preview = async (context) => {
         const items = step.mode === MODES.new ? await describeValues(step.moduleFields, step.values) : [];
         if (step.mode === MODES.new || step.mode === MODES.existing) {
             if (target.key === 'contact' && describe('account')) {
-                items.push({ label: 'Linked to account', value: `${describe('account')}${step.mode === MODES.new ? ' (also its main account)' : ''}` });
+                items.push({ label: t('Linked to account'), value: step.mode === MODES.new
+                    ? t('{account} (also its main account)', { account: describe('account') })
+                    : describe('account') });
             }
             if (target.key === 'opportunity') {
-                if (describe('account')) items.push({ label: 'Account', value: describe('account') });
-                if (describe('contact')) items.push({ label: 'Linked to contact', value: describe('contact') });
+                if (describe('account')) items.push({ label: t('Account'), value: describe('account') });
+                if (describe('contact')) items.push({ label: t('Linked to contact'), value: describe('contact') });
             }
         }
         sections.push({
@@ -342,15 +346,15 @@ const preview = async (context) => {
     }
 
     const leadItems = [];
-    if (plan.lead.values.status) leadItems.push({ label: 'Status', value: 'Converted' });
-    if (plan.lead.values.converted_at) leadItems.push({ label: 'Converted At', value: 'Now' });
+    if (plan.lead.values.status) leadItems.push({ label: t('Status'), value: t('Converted') });
+    if (plan.lead.values.converted_at) leadItems.push({ label: t('Converted At'), value: t('Now') });
     for (const [key, field] of Object.entries(plan.lead.links)) {
         leadItems.push({ label: plan.lead.fields.get(field)?.label || field, value: describe(key) });
     }
     sections.push({
-        title: 'Lead',
+        title: t('Lead'),
         status: 'update',
-        subtitle: `"${fullName(context.record) || `Lead #${context.recordId}`}" will be marked as converted.`,
+        subtitle: t('"{record}" will be marked as converted.', { record: fullName(context.record) || t('Lead #{recordId}', { recordId: context.recordId }) }),
         items: leadItems
     });
 
@@ -412,7 +416,7 @@ const run = async (context) => {
         }
         if (err instanceof ModuleActionError) throw err;
         console.error(`Lead #${recordId} conversion failed:`, err);
-        throw new ModuleActionError(`The lead was not converted: ${err.message}`);
+        throw new ModuleActionError(t('The lead was not converted: {message}', { message: err.message }));
     }
 
     const results = [];
@@ -424,39 +428,41 @@ const run = async (context) => {
             label: target.label,
             status: 'success',
             detail: step.mode === MODES.new
-                ? `Created "${await recordLabel(target.tableName, id)}" (#${id}).`
-                : `Linked to "${step.label}" (#${id}).`,
+                ? t('Created "{value}" (#{id}).', { value: await recordLabel(target.tableName, id), id })
+                : t('Linked to "{label}" (#{id}).', { label: step.label, id }),
             record: { tableName: target.tableName, id }
         });
     }
 
     const createdCount = created.length;
     return {
-        message: `Lead converted: ${createdCount} record${createdCount === 1 ? '' : 's'} created`
-            + `${results.length > createdCount ? `, ${results.length - createdCount} linked` : ''}.`,
+        message: createdCount === 1 ? (results.length > createdCount ? t('Lead converted: {createdCount} record created, {count} linked.', { createdCount, count: results.length - createdCount }) : t('Lead converted: {createdCount} record created.', { createdCount })) : (results.length > createdCount ? t('Lead converted: {createdCount} records created, {count} linked.', { createdCount, count: results.length - createdCount }) : t('Lead converted: {createdCount} records created.', { createdCount })),
         results
     };
 };
 
 module.exports = {
     key: 'convert_lead',
-    name: 'Convert Lead',
-    description: 'Turns this lead into an account, a contact and an opportunity. Check the details in each step; '
-        + 'nothing is saved until you confirm on the review step.',
+    get name() { return t('Convert Lead'); },
+    get description() {
+        return t('Turns this lead into an account, a contact and an opportunity. Check the details in each step; nothing is saved until you confirm on the review step.');
+    },
     icon: 'convert',
     scope: 'record',
-    submitLabel: 'Convert Lead',
+    get submitLabel() { return t('Convert Lead'); },
     adminOnly: false,
     permission: 'update',
 
     steps: TARGETS.map((target) => ({
         key: target.key,
-        title: target.label,
-        description: {
-            account: 'The company of the lead. Create it from the lead details, or link the lead to an account you already have.',
-            contact: 'The person of the lead. Create a contact from the lead details, or link an existing contact.',
-            opportunity: 'The potential deal with this lead, linked to the account and contact above.'
-        }[target.key],
+        get title() { return target.label; },
+        get description() {
+            return {
+                account: t('The company of the lead. Create it from the lead details, or link the lead to an account you already have.'),
+                contact: t('The person of the lead. Create a contact from the lead details, or link an existing contact.'),
+                opportunity: t('The potential deal with this lead, linked to the account and contact above.')
+            }[target.key];
+        },
         fields: targetFields(target)
     })),
 

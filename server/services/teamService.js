@@ -1,4 +1,5 @@
 const { executeQuery } = require('../db');
+const { t } = require('../i18n');
 
 /*
  * Team-based record visibility.
@@ -37,7 +38,7 @@ class TeamService {
              LIMIT 1`,
             [TEAMS_TABLE]
         );
-        if (!rows.length || !rows[0].join_table) throw new Error('Team membership relationship is not configured.');
+        if (!rows.length || !rows[0].join_table) throw new Error(t('Team membership relationship is not configured.'));
         this.membershipTable = rows[0].join_table;
         return this.membershipTable;
     }
@@ -45,7 +46,7 @@ class TeamService {
     async getGlobalTeamId() {
         if (this.globalTeamId) return this.globalTeamId;
         const rows = await executeQuery(`SELECT id FROM \`${TEAMS_TABLE}\` WHERE is_global = 1 ORDER BY id LIMIT 1`);
-        if (!rows.length) throw new Error('The Global team is missing.');
+        if (!rows.length) throw new Error(t('The Global team is missing.'));
         this.globalTeamId = rows[0].id;
         return this.globalTeamId;
     }
@@ -128,7 +129,7 @@ class TeamService {
         if (requested.length) {
             const existing = await executeQuery(`SELECT id FROM \`${TEAMS_TABLE}\` WHERE id IN (?)`, [requested]);
             teamIds = existing.map((row) => row.id);
-            if (teamIds.length !== requested.length) throw new Error('One or more selected teams do not exist.');
+            if (teamIds.length !== requested.length) throw new Error(t('One or more selected teams do not exist.'));
         } else {
             teamIds = [await this.getGlobalTeamId()];
         }
@@ -149,7 +150,7 @@ class TeamService {
         return {
             name: TEAMS_FIELD,
             type: 'TEAMS',
-            label: 'Teams',
+            label: t('Teams'),
             isRelationship: false,
             relatedTable: TEAMS_TABLE,
             isRequired: false,

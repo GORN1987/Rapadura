@@ -15,6 +15,7 @@ const mcpOAuth = require('../mcp/oauthProvider');
 const aiSettingsService = require('./aiSettingsService');
 const emailAiSearchService = require('./emailAiSearchService');
 const documentAiSearchService = require('./documentAiSearchService');
+const translationService = require('./translationService');
 const { SYSTEM_FIELDS } = require('./systemFields');
 const { ensureCoreTables } = require('./coreSchema');
 const { STANDARD_LAYOUTS } = require('./standardLayouts');
@@ -82,6 +83,9 @@ const ensureUsersModule = async () => {
 
     // Display preference set from the user's profile (Preferences tab); not a form field
     await addColumnIfMissing('users', 'theme_mode', `VARCHAR(10) NULL DEFAULT 'dark'`);
+
+    // Language chosen in the Preferences tab; NULL follows the system language
+    await addColumnIfMissing('users', 'language', 'VARCHAR(10) NULL');
 
     // Set while the user signs in with a temporary password (the root admin's first one): the next
     // sign-in asks for a new password; not a form field
@@ -286,6 +290,8 @@ const runSystemSetup = async () => {
     await addColumnIfMissing('unread_emails', 'reviewed_at', 'DATETIME NULL');
     await addColumnIfMissing('unread_emails', 'reviewed_by', 'INT NULL');
     await ensureStandardDateFields();
+    await translationService.ensureTables();
+    await translationService.load();
 };
 
 module.exports = { runSystemSetup };

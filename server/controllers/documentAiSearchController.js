@@ -1,6 +1,7 @@
 const documentAiSearchService = require('../services/documentAiSearchService');
 const aiSettingsService = require('../services/aiSettingsService');
 const { OllamaError } = require('../services/ollamaService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof documentAiSearchService.DocumentAiSearchError || error instanceof OllamaError) {
@@ -35,7 +36,7 @@ class DocumentAiSearchController {
                 visionModel: settings.visionModel
             });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the document AI searches');
+            return sendError(res, error, t('Failed to load the document AI searches'));
         }
     }
 
@@ -48,55 +49,55 @@ class DocumentAiSearchController {
             });
             return res.status(201).json({ success: true, search });
         } catch (error) {
-            return sendError(res, error, 'Failed to start the document AI search');
+            return sendError(res, error, t('Failed to start the document AI search'));
         }
     }
 
     // GET /api/document-ai-search/:id — progress and flagged documents
     async get(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             const result = await documentAiSearchService.getSearch(id, req.user);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the document AI search');
+            return sendError(res, error, t('Failed to load the document AI search'));
         }
     }
 
     // POST /api/document-ai-search/:id/cancel
     async cancel(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             const search = await documentAiSearchService.cancelSearch(id, req.user);
             return res.json({ success: true, search });
         } catch (error) {
-            return sendError(res, error, 'Failed to cancel the document AI search');
+            return sendError(res, error, t('Failed to cancel the document AI search'));
         }
     }
 
     // DELETE /api/document-ai-search/:id
     async remove(req, res) {
         const id = parseId(req.params.id);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid search id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid search id.') });
         try {
             await documentAiSearchService.deleteSearch(id, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete the document AI search');
+            return sendError(res, error, t('Failed to delete the document AI search'));
         }
     }
 
     // PATCH /api/document-ai-search/flags/:flagId  body: { status: 'pending' | 'confirmed' | 'dismissed' }
     async setFlagStatus(req, res) {
         const id = parseId(req.params.flagId);
-        if (!id) return res.status(400).json({ success: false, message: 'Invalid flag id.' });
+        if (!id) return res.status(400).json({ success: false, message: t('Invalid flag id.') });
         try {
             await documentAiSearchService.setFlagStatus(id, req.body?.status, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update the flag');
+            return sendError(res, error, t('Failed to update the flag'));
         }
     }
 }

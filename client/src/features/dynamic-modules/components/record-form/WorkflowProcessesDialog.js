@@ -10,6 +10,7 @@ import { cancelQueueItem, runQueueItemNow } from '../../../workflows/api/workflo
 import { formatDateTime } from '../../utils/fieldTypes';
 import { useCurrentUser } from '../../../auth/CurrentUserContext';
 import { useDialogs } from '../../../../components/ui/dialogs/DialogProvider';
+import { rich, t } from '../../../../i18n';
 
 /*
  * The workflow processes of a record (Actions › Workflow Processes): the runs in progress (running
@@ -20,35 +21,35 @@ import { useDialogs } from '../../../../components/ui/dialogs/DialogProvider';
 const REFRESH_MS = 5000;
 
 const RUN_STATUS = {
-    running: { label: 'Running', color: 'info' },
-    waiting: { label: 'Waiting', color: 'warning' },
-    completed: { label: 'Completed', color: 'success' },
-    stopped: { label: 'Stopped', color: 'default' },
-    failed: { label: 'Failed', color: 'error' },
-    cancelled: { label: 'Cancelled', color: 'default' }
+    running: { get label() { return t('Running'); }, color: 'info' },
+    waiting: { get label() { return t('Waiting'); }, color: 'warning' },
+    completed: { get label() { return t('Completed'); }, color: 'success' },
+    stopped: { get label() { return t('Stopped'); }, color: 'default' },
+    failed: { get label() { return t('Failed'); }, color: 'error' },
+    cancelled: { get label() { return t('Cancelled'); }, color: 'default' }
 };
 
 const STEP_STATUS = {
-    done: { label: 'Done', color: 'success' },
-    waiting: { label: 'Queued', color: 'warning' },
-    retry: { label: 'Retrying', color: 'warning' },
-    skipped: { label: 'Skipped', color: 'default' },
-    failed: { label: 'Failed', color: 'error' },
-    info: { label: 'Note', color: 'default' }
+    done: { get label() { return t('Done'); }, color: 'success' },
+    waiting: { get label() { return t('Queued'); }, color: 'warning' },
+    retry: { get label() { return t('Retrying'); }, color: 'warning' },
+    skipped: { get label() { return t('Skipped'); }, color: 'default' },
+    failed: { get label() { return t('Failed'); }, color: 'error' },
+    info: { get label() { return t('Note'); }, color: 'default' }
 };
 
-const TRIGGERS = { create: 'record created', update: 'record updated' };
+const TRIGGERS = { get create() { return t('record created'); }, get update() { return t('record updated'); } };
 
 // "in 2h 5m" / "any moment now"
 const untilText = (date) => {
     const ms = new Date(date).getTime() - Date.now();
     if (Number.isNaN(ms)) return '';
-    if (ms <= 0) return 'any moment now';
+    if (ms <= 0) return t('any moment now');
     const minutes = Math.round(ms / 60000);
-    if (minutes < 60) return `in ${Math.max(1, minutes)} min`;
+    if (minutes < 60) return t('in {minutes} min', { minutes: Math.max(1, minutes) });
     const hours = Math.floor(minutes / 60);
-    if (hours < 48) return `in ${hours}h ${minutes % 60}m`;
-    return `in ${Math.round(hours / 24)} days`;
+    if (hours < 48) return t('in {hours}h {minutes}m', { hours, minutes: minutes % 60 });
+    return t('in {days} days', { days: Math.round(hours / 24) });
 };
 
 const duration = (start, end) => {
@@ -57,11 +58,11 @@ const duration = (start, end) => {
     if (seconds < 60) return `${seconds}s`;
     if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
     if (seconds < 172800) return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
-    return `${Math.round(seconds / 86400)} days`;
+    return t('{days} days', { days: Math.round(seconds / 86400) });
 };
 
 function StepLog({ steps }) {
-    if (!steps.length) return <Typography variant="body2" color="text.secondary">No steps logged yet.</Typography>;
+    if (!steps.length) return <Typography variant="body2" color="text.secondary">{t('No steps logged yet.')}</Typography>;
     return (
         <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, position: 'relative' }}>
             {steps.map((step, index) => {
@@ -104,10 +105,12 @@ function RunCard({ run, isAdmin, onQueueAction, defaultExpanded }) {
                     <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" fontWeight={700} noWrap>{run.workflowName}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                            Started {formatDateTime(run.startedAt)}
-                            {run.trigger && TRIGGERS[run.trigger] ? ` (${TRIGGERS[run.trigger]})` : ''}
-                            {run.startedBy ? ` by ${run.startedBy}` : ''}
-                            {run.finishedAt ? ` · took ${duration(run.startedAt, run.finishedAt)}` : ''}
+                            {[
+                                t('Started {date}', { date: formatDateTime(run.startedAt) }),
+                                TRIGGERS[run.trigger],
+                                run.startedBy && t('by {name}', { name: run.startedBy }),
+                                run.finishedAt && t('took {duration}', { duration: duration(run.startedAt, run.finishedAt) })
+                            ].filter(Boolean).join(' · ')}
                         </Typography>
                     </Box>
                 </Box>
@@ -121,17 +124,20 @@ function RunCard({ run, isAdmin, onQueueAction, defaultExpanded }) {
                         sx={{ mb: 1.5, py: 0, alignItems: 'center' }}
                         action={isAdmin && item.status !== 'running' ? (
                             <Box sx={{ display: 'flex', gap: 0.5 }}>
-                                <Button color="inherit" size="small" onClick={() => onQueueAction('run', item)}>Run now</Button>
-                                <Button color="inherit" size="small" onClick={() => onQueueAction('cancel', item)}>Cancel</Button>
+                                <Button color="inherit" size="small" onClick={() => onQueueAction('run', item)}>{t('Run now')}</Button>
+                                <Button color="inherit" size="small" onClick={() => onQueueAction('cancel', item)}>{t('Cancel')}</Button>
                             </Box>
                         ) : undefined}
                     >
-                        {item.status === 'running' && <>Running <strong>{item.label}</strong> now…</>}
+                        {item.status === 'running' && rich('Running {step} now…', { step: <strong>{item.label}</strong> })}
                         {item.status === 'pending' && (
-                            <>Waiting for <strong>{item.label}</strong>: due {formatDateTime(item.runAt)} ({untilText(item.runAt)})
-                                {item.attempts > 0 ? ` · attempt ${item.attempts + 1} of 3` : ''}</>
+                            <>
+                                {item.attempts > 0
+                                    ? rich('Waiting for {step}: due {date} ({time}) · attempt {attempt} of 3', { step: <strong>{item.label}</strong>, date: formatDateTime(item.runAt), time: untilText(item.runAt), attempt: item.attempts + 1 })
+                                    : rich('Waiting for {step}: due {date} ({time})', { step: <strong>{item.label}</strong>, date: formatDateTime(item.runAt), time: untilText(item.runAt) })}
+                            </>
                         )}
-                        {item.status === 'failed' && <><strong>{item.label}</strong> failed after {item.attempts} attempts</>}
+                        {item.status === 'failed' && rich('{step} failed after {attempts} attempts', { step: <strong>{item.label}</strong>, attempts: item.attempts })}
                         {item.lastError && <Typography variant="caption" display="block">{item.lastError}</Typography>}
                     </Alert>
                 ))}
@@ -161,7 +167,7 @@ export default function WorkflowProcessesDialog({ open, onClose, tableName, reco
             setRuns(loaded);
             setError('');
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to load the workflow processes.');
+            setError(err.response?.data?.message || t('Failed to load the workflow processes.'));
         }
     }, [tableName, recordId, onRecordChanged]);
 
@@ -184,21 +190,21 @@ export default function WorkflowProcessesDialog({ open, onClose, tableName, reco
         try {
             if (action === 'cancel') {
                 if (!(await dialogs.confirm({
-                    title: 'Cancel this process?',
-                    message: `"${item.label}" and the steps after it won't run for this record.`,
-                    confirmText: 'Cancel process',
-                    cancelText: 'Keep',
+                    title: t('Cancel this process?'),
+                    message: t('"{label}" and the steps after it won\'t run for this record.', { label: item.label }),
+                    confirmText: t('Cancel process'),
+                    cancelText: t('Keep'),
                     tone: 'danger'
                 }))) return;
                 await cancelQueueItem(item.id);
-                dialogs.notify('Process cancelled.');
+                dialogs.notify(t('Process cancelled.'));
             } else {
                 await runQueueItemNow(item.id);
-                dialogs.notify('It runs at the next queue check (within a few seconds).', 'info');
+                dialogs.notify(t('It runs at the next queue check (within a few seconds).'), 'info');
             }
             load();
         } catch (err) {
-            dialogs.alert({ title: "Couldn't change the process", message: err.response?.data?.message || 'Failed.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t change the process'), message: err.response?.data?.message || t('Failed.'), tone: 'error' });
             load();
         }
     };
@@ -208,13 +214,13 @@ export default function WorkflowProcessesDialog({ open, onClose, tableName, reco
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 0 }}>
-                <Box sx={{ flex: 1 }}>Workflow Processes</Box>
-                <Tooltip title="Refresh"><IconButton onClick={load}><RefreshIcon /></IconButton></Tooltip>
+                <Box sx={{ flex: 1 }}>{t('Workflow Processes')}</Box>
+                <Tooltip title={t('Refresh')}><IconButton onClick={load}><RefreshIcon /></IconButton></Tooltip>
             </DialogTitle>
             <Box sx={{ px: 3, borderBottom: 1, borderColor: 'divider' }}>
                 <Tabs value={tab} onChange={(e, value) => setTab(value)}>
-                    <Tab value="inProgress" label={`In progress${runs ? ` (${runs.inProgress.length})` : ''}`} sx={{ textTransform: 'none' }} />
-                    <Tab value="finished" label={`Finished${runs ? ` (${runs.finished.length})` : ''}`} sx={{ textTransform: 'none' }} />
+                    <Tab value="inProgress" label={runs ? t('In progress ({count})', { count: runs.inProgress.length }) : t('In progress')} sx={{ textTransform: 'none' }} />
+                    <Tab value="finished" label={runs ? t('Finished ({count})', { count: runs.finished.length }) : t('Finished')} sx={{ textTransform: 'none' }} />
                 </Tabs>
             </Box>
             <DialogContent sx={{ minHeight: 280 }}>
@@ -223,8 +229,8 @@ export default function WorkflowProcessesDialog({ open, onClose, tableName, reco
                 {runs && list.length === 0 && (
                     <Typography color="text.secondary" sx={{ textAlign: 'center', py: 6 }}>
                         {tab === 'inProgress'
-                            ? 'No workflow is running or waiting for this record.'
-                            : 'No workflow has run for this record yet (history is kept for 90 days).'}
+                            ? t('No workflow is running or waiting for this record.')
+                            : t('No workflow has run for this record yet (history is kept for 90 days).')}
                     </Typography>
                 )}
                 {runs && list.map((run, index) => (
@@ -238,7 +244,7 @@ export default function WorkflowProcessesDialog({ open, onClose, tableName, reco
                 ))}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Close</Button>
+                <Button onClick={onClose}>{t('Close')}</Button>
             </DialogActions>
         </Dialog>
     );

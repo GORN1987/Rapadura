@@ -12,7 +12,7 @@ RUN npm ci --omit=dev
 COPY . .
 
 # Uploaded files (template images, FILE fields) live here; mounted as a volume in docker-compose
-RUN mkdir -p upload && chown -R node:node /app
+RUN mkdir -p upload && chown node:node upload
 USER node
 
 EXPOSE 5000

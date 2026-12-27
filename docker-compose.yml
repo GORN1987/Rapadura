@@ -2,6 +2,10 @@
 #   cp .env.example .env   (then edit the secrets)
 #   docker compose up -d --build
 # Client: http://localhost:3001   API: http://localhost:5000
+#
+# The server and client run the code of this folder (mounted below): saved changes show up without a
+# rebuild. Only a change in package.json or a Dockerfile needs one, with -V to renew node_modules:
+#   docker compose up -d --build -V
 
 services:
   db:
@@ -25,6 +29,8 @@ services:
 
   server:
     build: ./server
+    # Restarts when a file changes
+    command: node scripts/dev.js
     restart: unless-stopped
     depends_on:
       db:
@@ -48,6 +54,9 @@ services:
       ADMIN_PASS: ${ADMIN_PASS:?Set ADMIN_PASS in .env}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
     volumes:
+      - ./server:/app
+      # The packages installed in the image (Linux), not the ones of this computer
+      - /app/node_modules
       - uploads:/app/upload
     ports:
       - "5000:5000"
@@ -58,13 +67,24 @@ services:
   client:
     build:
       context: ./client
-      args:
-        REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:5000/api}
+      # Development server; without a target the Dockerfile makes the static build served by nginx
+      target: deps
+    command: npm start
+    environment:
+      PORT: 3000
+      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:5000/api}
+      # The browser reaches the live reload socket at the address of the page
+      WDS_SOCKET_PORT: 0
+      # Changes made on a Windows or Mac host don't raise file events in the container
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./client:/app
+      - /app/node_modules
     restart: unless-stopped
     depends_on:
       - server
     ports:
-      - "${CLIENT_PORT:-3001}:80"
+      - "${CLIENT_PORT:-3001}:3000"
 
 volumes:
   db-data:

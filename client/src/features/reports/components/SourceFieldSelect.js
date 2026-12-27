@@ -1,14 +1,15 @@
 import React from 'react';
 import { FormControl, InputLabel, Select, MenuItem, ListItemText, Chip, Box } from '@mui/material';
 import { BASE_SOURCE } from '../utils/reportDefinition';
+import { t } from '../../../i18n';
 
 const KIND_LABELS = {
     id: 'ID',
-    text: 'Text',
-    number: 'Number',
-    date: 'Date',
-    boolean: 'Yes / No',
-    reference: 'Link'
+    get text() { return t('Text'); },
+    get number() { return t('Number'); },
+    get date() { return t('Date'); },
+    get boolean() { return t('Yes / No'); },
+    get reference() { return t('Link'); }
 };
 
 /**
@@ -20,17 +21,17 @@ export default function SourceFieldSelect({ sources, source, field, onChange, di
     return (
         <>
             <FormControl size="small" sx={{ minWidth: 220, flex: 1 }}>
-                <InputLabel>From</InputLabel>
+                <InputLabel>{t('From')}</InputLabel>
                 <Select
                     value={currentSource ? source : ''}
-                    label="From"
+                    label={t('From')}
                     onChange={(e) => onChange({ source: e.target.value, field: '' })}
                     renderValue={(value) => sources.find((s) => s.key === value)?.label || ''}
                 >
                     {sources.map((s) => (
                         <MenuItem key={s.key} value={s.key}>
                             <ListItemText
-                                primary={s.key === BASE_SOURCE ? `${s.label} (this module)` : s.label}
+                                primary={s.key === BASE_SOURCE ? t('{label} (this module)', { label: s.label }) : s.label}
                                 secondary={s.description}
                             />
                         </MenuItem>
@@ -39,10 +40,10 @@ export default function SourceFieldSelect({ sources, source, field, onChange, di
             </FormControl>
 
             <FormControl size="small" sx={{ minWidth: 200, flex: 1 }} disabled={!currentSource}>
-                <InputLabel>Field</InputLabel>
+                <InputLabel>{t('Field')}</InputLabel>
                 <Select
                     value={currentSource?.fields.some((f) => f.name === field) ? field : ''}
-                    label="Field"
+                    label={t('Field')}
                     onChange={(e) => onChange({ source, field: e.target.value })}
                 >
                     {(currentSource?.fields || []).map((f) => (

@@ -2,6 +2,7 @@ const emailAccountService = require('../services/emailAccountService');
 const outboundEmailService = require('../services/outboundEmailService');
 const emailService = require('../services/emailService');
 const emailLogService = require('../services/emailLogService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof emailAccountService.EmailAccountError) {
@@ -18,7 +19,7 @@ class EmailAccountController {
             const accounts = await emailAccountService.list(req.query.direction);
             return res.json({ success: true, accounts, exchangeRedirectUri: outboundEmailService.getExchangeRedirectUri() });
         } catch (error) {
-            return sendError(res, error, 'Failed to load email accounts');
+            return sendError(res, error, t('Failed to load email accounts'));
         }
     }
 
@@ -27,7 +28,7 @@ class EmailAccountController {
             const account = await emailAccountService.get(req.params.id);
             return res.json({ success: true, account });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the email account');
+            return sendError(res, error, t('Failed to load the email account'));
         }
     }
 
@@ -37,7 +38,7 @@ class EmailAccountController {
             const id = await emailAccountService.create(req.body);
             return res.status(201).json({ success: true, id });
         } catch (error) {
-            return sendError(res, error, 'Failed to save the email account');
+            return sendError(res, error, t('Failed to save the email account'));
         }
     }
 
@@ -47,7 +48,7 @@ class EmailAccountController {
             await emailAccountService.update(req.params.id, req.body);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update the email account');
+            return sendError(res, error, t('Failed to update the email account'));
         }
     }
 
@@ -56,7 +57,7 @@ class EmailAccountController {
             await emailAccountService.remove(req.params.id);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete the email account');
+            return sendError(res, error, t('Failed to delete the email account'));
         }
     }
 
@@ -65,7 +66,7 @@ class EmailAccountController {
             await emailAccountService.setDefault(req.params.id);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to set the default account');
+            return sendError(res, error, t('Failed to set the default account'));
         }
     }
 
@@ -75,7 +76,7 @@ class EmailAccountController {
             const result = await outboundEmailService.sendTestEmail(req.params.id, req.body?.to);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'Failed to send the test email');
+            return sendError(res, error, t('Failed to send the test email'));
         }
     }
 
@@ -84,11 +85,11 @@ class EmailAccountController {
         try {
             const account = await emailAccountService.getForUse('inbound', req.params.id);
             const count = await emailService.syncAccount(account);
-            return res.json({ success: true, message: `Successfully processed ${count} emails from "${account.name}".` });
+            return res.json({ success: true, message: t('Successfully processed {count} emails from "{name}".', { count, name: account.name }) });
         } catch (error) {
-            if (error instanceof emailAccountService.EmailAccountError) return sendError(res, error, 'Sync failed');
+            if (error instanceof emailAccountService.EmailAccountError) return sendError(res, error, t('Sync failed'));
             console.error('Sync failed:', error);
-            return res.status(502).json({ success: false, message: `Sync failed: ${error.message}` });
+            return res.status(502).json({ success: false, message: t('Sync failed: {message}', { message: error.message }) });
         }
     }
 
@@ -98,7 +99,7 @@ class EmailAccountController {
             const url = await outboundEmailService.getExchangeAuthorizeUrl(req.params.id);
             return res.json({ success: true, url });
         } catch (error) {
-            return sendError(res, error, 'Failed to start the Microsoft sign-in');
+            return sendError(res, error, t('Failed to start the Microsoft sign-in'));
         }
     }
 
@@ -119,7 +120,7 @@ class EmailAccountController {
         } catch (err) {
             const known = err instanceof emailAccountService.EmailAccountError;
             if (!known) console.error('Microsoft sign-in failed:', err);
-            return res.redirect(outboundEmailService.getSettingsPageUrl({ exchange: 'error', message: known ? err.message : 'Microsoft sign-in failed.' }));
+            return res.redirect(outboundEmailService.getSettingsPageUrl({ exchange: 'error', message: known ? err.message : t('Microsoft sign-in failed.') }));
         }
     }
 
@@ -128,7 +129,7 @@ class EmailAccountController {
             await outboundEmailService.disconnectExchange(req.params.id);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to disconnect the Microsoft account');
+            return sendError(res, error, t('Failed to disconnect the Microsoft account'));
         }
     }
 }

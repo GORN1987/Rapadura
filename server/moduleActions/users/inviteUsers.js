@@ -5,6 +5,7 @@ const outboundEmailService = require('../../services/outboundEmailService');
 const emailLogService = require('../../services/emailLogService');
 const { parseEmailList, isValidEmail } = require('../../services/emailAddresses');
 const ModuleActionError = require('../ModuleActionError');
+const { t } = require('../../i18n');
 
 /*
  * Invites people to the app by email address: a user is created for each new address, so the person
@@ -16,14 +17,8 @@ const ModuleActionError = require('../ModuleActionError');
 const APP_NAME = 'Rapadura CRM';
 const MAX_INVITES = 50;
 const PLACEHOLDERS = ['email', 'invited_by', 'link', 'app'];
-const DEFAULT_SUBJECT = "You're invited to {{app}}";
-const DEFAULT_BODY = [
-    'Hi,',
-    '',
-    '{{invited_by}} invited you to {{app}}.',
-    '',
-    'Open {{link}} and choose "Sign in with Google" using this email address ({{email}}). No password is needed.'
-].join('\n');
+const defaultSubject = () => t('You\'re invited to {{app}}');
+const defaultBody = () => t('Hi,\n\n{{invited_by}} invited you to {{app}}.\n\nOpen {{link}} and choose "Sign in with Google" using this email address ({{email}}). No password is needed.');
 
 const clientUrl = () => (process.env.CLIENT_ORIGIN || 'http://localhost:3000').replace(/\/+$/, '');
 
@@ -53,7 +48,7 @@ const describeInviter = async (user) => {
         const name = row && (row.display_name || [row.first_name, row.last_name].filter(Boolean).join(' ') || row.user_name);
         if (name) return name;
     }
-    return user?.email || 'An administrator';
+    return user?.email || t('An administrator');
 };
 
 // The user that already has this address (as their primary email or in their email list)
@@ -67,11 +62,12 @@ const findUserByEmail = async (address) => {
 
 module.exports = {
     key: 'invite_users',
-    name: 'Invite Users',
-    description: 'Creates a user for each email address and emails them an invitation to sign in with Google. '
-        + 'Addresses that already have a user only receive the invitation again.',
+    get name() { return t('Invite Users'); },
+    get description() {
+        return t('Creates a user for each email address and emails them an invitation to sign in with Google. Addresses that already have a user only receive the invitation again.');
+    },
     icon: 'mail',
-    submitLabel: 'Send Invitations',
+    get submitLabel() { return t('Send Invitations'); },
     adminOnly: true,
 
     fields: async () => {
@@ -79,50 +75,50 @@ module.exports = {
         return [
             {
                 key: 'emails',
-                label: 'Email Addresses',
+                label: t('Email Addresses'),
                 type: 'textarea',
                 required: true,
                 default: '',
-                helperText: `One or more addresses, separated by commas, spaces or new lines (up to ${MAX_INVITES}).`
+                helperText: t('One or more addresses, separated by commas, spaces or new lines (up to {maxInvites}).', { maxInvites: MAX_INVITES })
             },
             {
                 key: 'outboundAccountId',
-                label: 'Send From',
+                label: t('Send From'),
                 type: 'select',
                 options: [
-                    { value: '', label: 'Default outbound account' },
-                    ...accounts.map((account) => ({ value: String(account.id), label: `${account.name}${account.isDefault ? ' (default)' : ''}` }))
+                    { value: '', label: t('Default outbound account') },
+                    ...accounts.map((account) => ({ value: String(account.id), label: account.isDefault ? t('{name} (default)', { name: account.name }) : `${account.name}` }))
                 ],
                 default: '',
                 helperText: accounts.length
-                    ? 'Outbound accounts are managed in Admin › Email Settings.'
-                    : 'No outbound email account is configured yet. Add one in Admin › Email Settings first.'
+                    ? t('Outbound accounts are managed in Admin › Email Settings.')
+                    : t('No outbound email account is configured yet. Add one in Admin › Email Settings first.')
             },
             {
                 key: 'subject',
-                label: 'Subject',
+                label: t('Subject'),
                 type: 'text',
                 required: true,
-                default: DEFAULT_SUBJECT,
-                helperText: `Placeholders: ${PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ')}`
+                default: defaultSubject(),
+                helperText: t('Placeholders: {placeholders}', { placeholders: PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ') })
             },
             {
                 key: 'body',
-                label: 'Message',
+                label: t('Message'),
                 type: 'textarea',
                 required: true,
-                default: DEFAULT_BODY,
-                helperText: `Placeholders: ${PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ')}`
+                default: defaultBody(),
+                helperText: t('Placeholders: {placeholders}', { placeholders: PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ') })
             }
         ];
     },
 
     run: async ({ input, user }) => {
         const addresses = parseEmailList(input.emails);
-        if (addresses.length === 0) throw new ModuleActionError('Enter at least one email address.');
-        if (addresses.length > MAX_INVITES) throw new ModuleActionError(`Invite at most ${MAX_INVITES} addresses at a time.`);
+        if (addresses.length === 0) throw new ModuleActionError(t('Enter at least one email address.'));
+        if (addresses.length > MAX_INVITES) throw new ModuleActionError(t('Invite at most {maxInvites} addresses at a time.', { maxInvites: MAX_INVITES }));
         const invalid = addresses.filter((address) => !isValidEmail(address));
-        if (invalid.length) throw new ModuleActionError(`Not valid email addresses: ${invalid.join(', ')}.`);
+        if (invalid.length) throw new ModuleActionError(t('Not valid email addresses: {invalid}.', { invalid: invalid.join(', ') }));
 
         // Fail before creating anyone when no outbound account can send the invitations
         let account;
@@ -149,7 +145,7 @@ module.exports = {
                 }
             } catch (err) {
                 console.error(`Invitation of ${address}: user creation failed:`, err);
-                results.push({ label: address, status: 'error', detail: `User not created: ${err.message}` });
+                results.push({ label: address, status: 'error', detail: t('User not created: {message}', { message: err.message }) });
                 continue;
             }
 
@@ -165,7 +161,7 @@ module.exports = {
                 results.push({
                     label: address,
                     status: created ? 'success' : 'warning',
-                    detail: created ? `User #${userId} created and invitation sent.` : `Already a user (#${userId}); invitation sent again.`
+                    detail: created ? t('User #{userId} created and invitation sent.', { userId }) : t('Already a user (#{userId}); invitation sent again.', { userId })
                 });
             } catch (err) {
                 // Sending failures are already in the email log
@@ -178,7 +174,7 @@ module.exports = {
                 results.push({
                     label: address,
                     status: 'error',
-                    detail: `${created ? `User #${userId} created, but the` : 'The'} invitation was not sent: ${err.message}`
+                    detail: created ? t('User #{userId} created, but the invitation was not sent: {message}', { userId, message: err.message }) : t('The invitation was not sent: {message}', { message: err.message })
                 });
             }
         }
@@ -186,8 +182,7 @@ module.exports = {
         const sent = results.filter((result) => result.status !== 'error').length;
         const createdCount = results.filter((result) => result.status === 'success').length;
         return {
-            message: `${sent} of ${addresses.length} invitation${addresses.length === 1 ? '' : 's'} sent`
-                + ` (${createdCount} new user${createdCount === 1 ? '' : 's'}).`,
+            message: addresses.length === 1 ? (createdCount === 1 ? t('{sent} of {count} invitation sent ({createdCount} new user).', { sent, count: addresses.length, createdCount }) : t('{sent} of {count} invitation sent ({createdCount} new users).', { sent, count: addresses.length, createdCount })) : (createdCount === 1 ? t('{sent} of {count} invitations sent ({createdCount} new user).', { sent, count: addresses.length, createdCount }) : t('{sent} of {count} invitations sent ({createdCount} new users).', { sent, count: addresses.length, createdCount })),
             results
         };
     }

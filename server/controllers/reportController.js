@@ -1,5 +1,6 @@
 const reportService = require('../services/reportService');
 const { executeQuery } = require('../db');
+const { t } = require('../i18n');
 
 const PREVIEW_LIMIT = 25;
 
@@ -35,7 +36,7 @@ class ReportController {
             const schema = await reportService.getReportSchema(req.params.tableName, req.user);
             return res.json({ success: true, ...reportService.toClientSchema(schema) });
         } catch (error) {
-            return sendError(res, error, 'Failed loading report fields');
+            return sendError(res, error, t('Failed loading report fields'));
         }
     }
 
@@ -45,7 +46,7 @@ class ReportController {
             const { columns, rows } = await reportService.run(req.body?.config, req.user, { limit: PREVIEW_LIMIT });
             return res.json({ success: true, columns, rows });
         } catch (error) {
-            return sendError(res, error, 'Failed previewing report');
+            return sendError(res, error, t('Failed previewing report'));
         }
     }
 
@@ -54,20 +55,20 @@ class ReportController {
             const rows = await executeQuery('SELECT * FROM saved_reports ORDER BY id DESC');
             return res.json({ success: true, reports: rows.map(formatReport) });
         } catch (error) {
-            return sendError(res, error, 'Failed to fetch reports');
+            return sendError(res, error, t('Failed to fetch reports'));
         }
     }
 
     async execute(req, res) {
         try {
             const rows = await executeQuery('SELECT * FROM saved_reports WHERE id = ?', [req.params.id]);
-            if (!rows.length) return res.status(404).json({ success: false, message: 'Report not found' });
+            if (!rows.length) return res.status(404).json({ success: false, message: t('Report not found') });
 
             const report = formatReport(rows[0]);
             const result = await reportService.run(report.config, req.user);
             return res.json({ success: true, report, columns: result.columns, rows: result.rows, data: result.rows });
         } catch (error) {
-            return sendError(res, error, 'Failed executing report');
+            return sendError(res, error, t('Failed executing report'));
         }
     }
 
@@ -84,7 +85,7 @@ class ReportController {
             );
             return res.status(201).json({ success: true, id: result.insertId });
         } catch (error) {
-            return sendError(res, error, 'Failed to save report');
+            return sendError(res, error, t('Failed to save report'));
         }
     }
 
@@ -102,10 +103,10 @@ class ReportController {
                  WHERE id = ?`,
                 [name, normalized.module, normalized.type, JSON.stringify(normalized), normalized.chart, req.params.id]
             );
-            if (!result.affectedRows) return res.status(404).json({ success: false, message: 'Report not found' });
+            if (!result.affectedRows) return res.status(404).json({ success: false, message: t('Report not found') });
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to update report');
+            return sendError(res, error, t('Failed to update report'));
         }
     }
 
@@ -114,7 +115,7 @@ class ReportController {
             await executeQuery('DELETE FROM saved_reports WHERE id = ?', [req.params.id]);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to delete report');
+            return sendError(res, error, t('Failed to delete report'));
         }
     }
 }

@@ -1,6 +1,7 @@
 const emailService = require('../services/emailService');
 const emailAccountService = require('../services/emailAccountService');
 const emailLogService = require('../services/emailLogService');
+const { t } = require('../i18n');
 
 class EmailController {
     // Syncs with an inbound account (body.accountId, or the default one), or with credentials sent in the body
@@ -19,13 +20,13 @@ class EmailController {
             }
 
             const count = await emailService.syncAccount(account);
-            return res.json({ success: true, message: `Successfully processed ${count} emails.` });
+            return res.json({ success: true, message: t('Successfully processed {count} emails.', { count }) });
         } catch (error) {
             if (error instanceof emailAccountService.EmailAccountError) {
                 return res.status(error.status).json({ success: false, message: error.message });
             }
             console.error('Operation Failed:', error);
-            return res.status(500).json({ success: false, message: `Failed to process: ${error.message}` });
+            return res.status(500).json({ success: false, message: t('Failed to process: {message}', { message: error.message }) });
         }
     }
 
@@ -33,15 +34,15 @@ class EmailController {
     async getEmailBody(req, res) {
         const id = Number(req.params.id);
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ success: false, message: 'Invalid email id.' });
+            return res.status(400).json({ success: false, message: t('Invalid email id.') });
         }
         try {
             const body = await emailService.getEmailBody(id);
-            if (!body) return res.status(404).json({ success: false, message: 'Email not found.' });
+            if (!body) return res.status(404).json({ success: false, message: t('Email not found.') });
             return res.json({ success: true, ...body });
         } catch (error) {
             console.error(`Failed to load email ${id}:`, error);
-            return res.status(500).json({ success: false, message: 'Failed to load the email.' });
+            return res.status(500).json({ success: false, message: t('Failed to load the email.') });
         }
     }
 
@@ -49,15 +50,15 @@ class EmailController {
     async setReviewed(req, res) {
         const id = Number(req.params.id);
         if (!Number.isInteger(id) || id <= 0) {
-            return res.status(400).json({ success: false, message: 'Invalid email id.' });
+            return res.status(400).json({ success: false, message: t('Invalid email id.') });
         }
         try {
             const review = await emailService.setReviewed(id, req.body?.reviewed !== false, req.user?.id);
-            if (!review) return res.status(404).json({ success: false, message: 'Email not found.' });
+            if (!review) return res.status(404).json({ success: false, message: t('Email not found.') });
             return res.json({ success: true, ...review });
         } catch (error) {
             console.error(`Failed to update the review of email ${id}:`, error);
-            return res.status(500).json({ success: false, message: 'Failed to update the email.' });
+            return res.status(500).json({ success: false, message: t('Failed to update the email.') });
         }
     }
 
@@ -76,7 +77,7 @@ class EmailController {
             });
         } catch (error) {
             console.error('Failed to retrieve emails:', error);
-            return res.status(500).json({ success: false, message: 'Failed to retrieve emails.' });
+            return res.status(500).json({ success: false, message: t('Failed to retrieve emails.') });
         }
     }
 }

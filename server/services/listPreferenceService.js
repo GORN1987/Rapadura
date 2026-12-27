@@ -1,4 +1,5 @@
 const { executeQuery } = require('../db');
+const { t } = require('../i18n');
 
 /*
  * Per-user list view preferences of a module: the columns the user shows, in their order
@@ -44,7 +45,7 @@ class ListPreferenceService {
     // An empty list removes the preference, so the list goes back to the layout default
     async saveVisibleColumns(userId, tableName, visibleColumns) {
         if (!Array.isArray(visibleColumns) || visibleColumns.length > 500 || !visibleColumns.every(validateIdentifier)) {
-            throw new Error('Visible columns must be a list of column names.');
+            throw new Error(t('Visible columns must be a list of column names.'));
         }
 
         if (!visibleColumns.length) {

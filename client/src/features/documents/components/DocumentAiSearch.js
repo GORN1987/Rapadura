@@ -22,32 +22,33 @@ import {
 } from '../api/documentAiSearchApi';
 import { getUploadedFileUrl } from '../../dynamic-modules/api/moduleRecordsApi';
 import { formatDuration, timingText } from '../../../utils/aiSearchTiming';
+import { formatDateTimeLong, t } from '../../../i18n';
 
 const POLL_MS = 2500;
 
 const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 
-const formatDate = (value) => (value ? new Date(value).toLocaleString() : '');
+const formatDate = (value) => (value ? formatDateTimeLong(value) : '');
 
 const STATUS_LABELS = {
-    running: { label: 'Running', color: 'info' },
-    completed: { label: 'Completed', color: 'success' },
-    cancelled: { label: 'Cancelled', color: 'default' },
-    failed: { label: 'Failed', color: 'error' }
+    running: { get label() { return t('Running'); }, color: 'info' },
+    completed: { get label() { return t('Completed'); }, color: 'success' },
+    cancelled: { get label() { return t('Cancelled'); }, color: 'default' },
+    failed: { get label() { return t('Failed'); }, color: 'error' }
 };
 
 const FLAG_FILTERS = [
-    { value: 'pending', label: 'To review' },
-    { value: 'confirmed', label: 'Confirmed' },
-    { value: 'dismissed', label: 'Dismissed' },
-    { value: 'all', label: 'All' }
+    { value: 'pending', get label() { return t('To review'); } },
+    { value: 'confirmed', get label() { return t('Confirmed'); } },
+    { value: 'dismissed', get label() { return t('Dismissed'); } },
+    { value: 'all', get label() { return t('All'); } }
 ];
 
 // How the model read the document
 const READ_AS = {
-    text: { label: 'Read as text', Icon: DescriptionIcon },
-    pages: { label: 'Scanned pages', Icon: PictureAsPdfIcon },
-    image: { label: 'Image', Icon: ImageIcon }
+    text: { get label() { return t('Read as text'); }, Icon: DescriptionIcon },
+    pages: { get label() { return t('Scanned pages'); }, Icon: PictureAsPdfIcon },
+    image: { get label() { return t('Image'); }, Icon: ImageIcon }
 };
 
 // System modules live outside /modules
@@ -83,7 +84,7 @@ function FlagCard({ flag, onSetStatus, busy, onOpenRecord }) {
                     {flag.status !== 'pending' && (
                         <Chip
                             size="small"
-                            label={flag.status === 'confirmed' ? 'Confirmed' : 'Dismissed'}
+                            label={flag.status === 'confirmed' ? t('Confirmed') : t('Dismissed')}
                             color={flag.status === 'confirmed' ? 'success' : 'default'}
                         />
                     )}
@@ -101,10 +102,10 @@ function FlagCard({ flag, onSetStatus, busy, onOpenRecord }) {
                     size="small" variant="outlined" startIcon={<OpenInNewIcon />} sx={{ textTransform: 'none' }}
                     component="a" href={getUploadedFileUrl(doc.path)} target="_blank" rel="noopener noreferrer"
                 >
-                    Open file
+                    {t('Open file')}
                 </Button>
                 <Button size="small" component={RouterLink} to={recordPath(doc)} onClick={onOpenRecord} sx={{ textTransform: 'none' }}>
-                    Open record
+                    {t('Open record')}
                 </Button>
                 <Box sx={{ flexGrow: 1 }} />
                 {flag.status === 'pending' ? (
@@ -113,13 +114,13 @@ function FlagCard({ flag, onSetStatus, busy, onOpenRecord }) {
                             size="small" color="success" startIcon={<CheckIcon />} disabled={busy}
                             onClick={() => onSetStatus(flag, 'confirmed')} sx={{ textTransform: 'none' }}
                         >
-                            Confirm
+                            {t('Confirm')}
                         </Button>
                         <Button
                             size="small" color="inherit" startIcon={<BlockIcon />} disabled={busy}
                             onClick={() => onSetStatus(flag, 'dismissed')} sx={{ textTransform: 'none' }}
                         >
-                            Dismiss
+                            {t('Dismiss')}
                         </Button>
                     </>
                 ) : (
@@ -127,7 +128,7 @@ function FlagCard({ flag, onSetStatus, busy, onOpenRecord }) {
                         size="small" color="inherit" startIcon={<UndoIcon />} disabled={busy}
                         onClick={() => onSetStatus(flag, 'pending')} sx={{ textTransform: 'none' }}
                     >
-                        Back to review
+                        {t('Back to review')}
                     </Button>
                 )}
             </CardActions>
@@ -168,7 +169,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
     useEffect(() => {
         loadSearches()
             .then((list) => { if (list.length) setActiveId(list[0].id); })
-            .catch((err) => setError(errorMessage(err, 'Failed to load the document AI searches.')))
+            .catch((err) => setError(errorMessage(err, t('Failed to load the document AI searches.'))))
             .finally(() => setLoaded(true));
     }, [loadSearches]);
 
@@ -180,7 +181,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
 
     useEffect(() => {
         if (!activeId) { setActive(null); return; }
-        loadActive(activeId).catch((err) => setError(errorMessage(err, 'Failed to load the AI search.')));
+        loadActive(activeId).catch((err) => setError(errorMessage(err, t('Failed to load the AI search.'))));
     }, [activeId, loadActive]);
 
     const isRunning = active?.search?.status === 'running';
@@ -191,7 +192,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                 const data = await loadActive(activeId);
                 if (data.search.status !== 'running') loadSearches();
             } catch (err) {
-                setError(errorMessage(err, 'Lost track of the AI search.'));
+                setError(errorMessage(err, t('Lost track of the AI search.')));
             }
         }, POLL_MS);
         return () => clearInterval(timer);
@@ -209,7 +210,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
             setFilter('pending');
             if (inModule) setDrawerOpen(true);
         } catch (err) {
-            setError(errorMessage(err, 'Failed to start the AI search.'));
+            setError(errorMessage(err, t('Failed to start the AI search.')));
         } finally {
             setBusy(false);
         }
@@ -222,18 +223,18 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
             await loadActive(activeId);
             await loadSearches();
         } catch (err) {
-            setError(errorMessage(err, 'Failed to cancel the AI search.'));
+            setError(errorMessage(err, t('Failed to cancel the AI search.')));
         }
     };
 
     const remove = async () => {
-        if (!activeId || !window.confirm('Delete this AI search and its flags?')) return;
+        if (!activeId || !window.confirm(t('Delete this AI search and its flags?'))) return;
         try {
             await deleteDocumentAiSearch(activeId);
             const list = await loadSearches();
             setActiveId(list[0]?.id || null);
         } catch (err) {
-            setError(errorMessage(err, 'Failed to delete the AI search.'));
+            setError(errorMessage(err, t('Failed to delete the AI search.')));
         }
     };
 
@@ -244,7 +245,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
             await setDocumentAiFlagStatus(flag.id, status);
             loadSearches();
         } catch (err) {
-            setError(errorMessage(err, 'Failed to update the flag.'));
+            setError(errorMessage(err, t('Failed to update the flag.')));
             loadActive(activeId);
         } finally {
             setBusy(false);
@@ -270,7 +271,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
         <Paper variant="outlined" sx={{ p: 2, mb: inModule ? 2 : 3, borderRadius: 2 }}>
             <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }} flexWrap="wrap" useFlexGap>
                 <AutoAwesomeIcon color="primary" fontSize="small" />
-                <Typography variant="subtitle1" fontWeight={700}>{inModule ? 'AI Search of the documents' : 'AI Search'}</Typography>
+                <Typography variant="subtitle1" fontWeight={700}>{inModule ? t('AI Search of the documents') : t('AI Search')}</Typography>
                 {info.model && <Chip size="small" variant="outlined" label={info.model} />}
                 {info.visionModel && info.visionModel !== info.model && (
                     <Chip size="small" variant="outlined" icon={<ImageIcon />} label={info.visionModel} />
@@ -279,13 +280,13 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
 
             {!info.configured ? (
                 <Alert severity="info">
-                    AI search is not set up yet. An admin must enter the Ollama address and model in Admin → AI Search Settings.
+                    {t('AI search is not set up yet. An admin must enter the Ollama address and model in Admin → AI Search Settings.')}
                 </Alert>
             ) : !info.modules.length ? (
                 <Alert severity="info">
                     {inModule
-                        ? 'No documents to search yet: files uploaded to the File fields of these records will be searchable here.'
-                        : 'There are no documents to search yet: files uploaded to the File fields of records you can see will appear here.'}
+                        ? t('No documents to search yet: files uploaded to the File fields of these records will be searchable here.')
+                        : t('There are no documents to search yet: files uploaded to the File fields of records you can see will appear here.')}
                 </Alert>
             ) : (
                 <Box component="form" onSubmit={start}>
@@ -293,7 +294,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                         <TextField
                             size="small"
                             fullWidth
-                            placeholder='Describe what you are looking for, e.g. "signed contracts or invoices over 1000 EUR"'
+                            placeholder={t('Describe what you are looking for, e.g. "signed contracts or invoices over 1000 EUR"')}
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                             disabled={isRunning || busy}
@@ -303,7 +304,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                             <TextField
                                 select
                                 size="small"
-                                label="In"
+                                label={t('In')}
                                 value={moduleTable}
                                 onChange={(e) => setModuleTable(e.target.value)}
                                 disabled={isRunning || busy}
@@ -311,7 +312,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                                 SelectProps={{ displayEmpty: true }}
                                 InputLabelProps={{ shrink: true }}
                             >
-                                <MenuItem value="">All modules ({totalDocuments} documents)</MenuItem>
+                                <MenuItem value="">{t('All modules ({totalDocuments} documents)', { totalDocuments })}</MenuItem>
                                 {info.modules.map((m) => (
                                     <MenuItem key={m.tableName} value={m.tableName}>{m.displayName} ({m.documents})</MenuItem>
                                 ))}
@@ -324,7 +325,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                             disabled={!query.trim() || isRunning || busy}
                             sx={{ textTransform: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}
                         >
-                            Search with AI
+                            {t('Search with AI')}
                         </Button>
                         {inModule && (
                             <Badge badgeContent={pendingCount} color="error" sx={{ flexShrink: 0 }}>
@@ -335,7 +336,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                                     disabled={!searches.length}
                                     sx={{ textTransform: 'none', whiteSpace: 'nowrap', width: '100%' }}
                                 >
-                                    Flagged documents
+                                    {t('Flagged documents')}
                                 </Button>
                             </Badge>
                         )}
@@ -347,11 +348,10 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                 <Box sx={{ mt: 2 }}>
                     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
                         <Typography variant="body2" color="text.secondary">
-                            Reading documents for “{search.query}” · {search.processed}/{search.total} · {search.flagged} flagged
-                            {timingText(search, 'document') && ` · ${timingText(search, 'document')}`}
+                            {t('Reading documents for “{query}” · {processed}/{total} · {flagged} flagged{search}', { query: search.query, processed: search.processed, total: search.total, flagged: search.flagged, search: timingText(search, 'document') && ` · ${timingText(search, 'document')}` })}
                         </Typography>
                         <Button size="small" color="inherit" startIcon={<StopIcon />} onClick={cancel} sx={{ textTransform: 'none' }}>
-                            Cancel
+                            {t('Cancel')}
                         </Button>
                     </Stack>
                     <LinearProgress variant={search.processed ? 'determinate' : 'indeterminate'} value={progress} />
@@ -369,7 +369,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                     <TextField
                         select
                         size="small"
-                        label="Search"
+                        label={t('Search')}
                         value={activeId || ''}
                         onChange={(e) => setActiveId(Number(e.target.value))}
                         sx={{ flexGrow: 1, maxWidth: { sm: 560 } }}
@@ -379,14 +379,13 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                                 <Box sx={{ minWidth: 0 }}>
                                     <Typography variant="body2" noWrap>{s.query}</Typography>
                                     <Typography variant="caption" color="text.secondary">
-                                        {formatDate(s.createdAt)} · {s.flagged} flagged{s.pending ? ` · ${s.pending} to review` : ''}
-                                        {s.status !== 'running' && s.durationSeconds != null ? ` · took ${formatDuration(s.durationSeconds)}` : ''}
+                                        {s.pending ? (s.status !== 'running' && s.durationSeconds != null ? t('{createdAt} · {flagged} flagged · {pending} to review · took {durationSeconds}', { createdAt: formatDate(s.createdAt), flagged: s.flagged, pending: s.pending, durationSeconds: formatDuration(s.durationSeconds) }) : t('{createdAt} · {flagged} flagged · {pending} to review', { createdAt: formatDate(s.createdAt), flagged: s.flagged, pending: s.pending })) : (s.status !== 'running' && s.durationSeconds != null ? t('{createdAt} · {flagged} flagged · took {durationSeconds}', { createdAt: formatDate(s.createdAt), flagged: s.flagged, durationSeconds: formatDuration(s.durationSeconds) }) : t('{createdAt} · {flagged} flagged', { createdAt: formatDate(s.createdAt), flagged: s.flagged }))}
                                     </Typography>
                                 </Box>
                             </MenuItem>
                         ))}
                     </TextField>
-                    <Tooltip title="Delete this search">
+                    <Tooltip title={t('Delete this search')}>
                         <span>
                             <IconButton onClick={remove} disabled={!activeId}><DeleteIcon /></IconButton>
                         </span>
@@ -397,12 +396,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                     <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
                         <Chip size="small" label={STATUS_LABELS[search.status]?.label || search.status} color={STATUS_LABELS[search.status]?.color || 'default'} />
                         <Typography variant="caption" color="text.secondary">
-                            {searchedModule ? `${searchedModule.displayName} · ` : search.moduleTable ? `${search.moduleTable} · ` : ''}
-                            {search.processed}/{search.total} documents read · {search.flagged} flagged
-                            {search.skipped ? ` · ${search.skipped} skipped` : ''}
-                            {search.errors ? ` · ${search.errors} not evaluated` : ''}
-                            {search.visionModel ? ` · pictures read by ${search.visionModel}` : ''}
-                            {timingText(search, 'document') && ` · ${timingText(search, 'document')}`}
+                            {search.skipped ? (search.errors ? t('{value}{processed}/{total} documents read · {flagged} flagged · {skipped} skipped · {errors} not evaluated{value2}{search}', { value: searchedModule ? `${searchedModule.displayName} · ` : search.moduleTable ? `${search.moduleTable} · ` : '', processed: search.processed, total: search.total, flagged: search.flagged, skipped: search.skipped, errors: search.errors, value2: search.visionModel ? t(' · pictures read by {visionModel}', { visionModel: search.visionModel }) : '', search: timingText(search, 'document') && ` · ${timingText(search, 'document')}` }) : t('{value}{processed}/{total} documents read · {flagged} flagged · {skipped} skipped{value2}{search}', { value: searchedModule ? `${searchedModule.displayName} · ` : search.moduleTable ? `${search.moduleTable} · ` : '', processed: search.processed, total: search.total, flagged: search.flagged, skipped: search.skipped, value2: search.visionModel ? t(' · pictures read by {visionModel}', { visionModel: search.visionModel }) : '', search: timingText(search, 'document') && ` · ${timingText(search, 'document')}` })) : (search.errors ? t('{value}{processed}/{total} documents read · {flagged} flagged · {errors} not evaluated{value2}{search}', { value: searchedModule ? `${searchedModule.displayName} · ` : search.moduleTable ? `${search.moduleTable} · ` : '', processed: search.processed, total: search.total, flagged: search.flagged, errors: search.errors, value2: search.visionModel ? t(' · pictures read by {visionModel}', { visionModel: search.visionModel }) : '', search: timingText(search, 'document') && ` · ${timingText(search, 'document')}` }) : t('{value}{processed}/{total} documents read · {flagged} flagged{value2}{search}', { value: searchedModule ? `${searchedModule.displayName} · ` : search.moduleTable ? `${search.moduleTable} · ` : '', processed: search.processed, total: search.total, flagged: search.flagged, value2: search.visionModel ? t(' · pictures read by {visionModel}', { visionModel: search.visionModel }) : '', search: timingText(search, 'document') && ` · ${timingText(search, 'document')}` }))}
                         </Typography>
                         {isRunning && <CircularProgress size={14} />}
                     </Stack>
@@ -416,7 +410,7 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                         <Tab
                             key={f.value}
                             value={f.value}
-                            label={`${f.label}${f.value === 'all' ? ` (${flags.length})` : ` (${counts[f.value] || 0})`}`}
+                            label={f.value === 'all' ? `${f.label} (${flags.length})` : `${f.label} (${counts[f.value] || 0})`}
                             sx={{ textTransform: 'none', minWidth: 0 }}
                         />
                     ))}
@@ -428,8 +422,8 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                 {visibleFlags.length === 0 ? (
                     <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
                         {isRunning
-                            ? 'Pertinent documents will appear here as the model reads them.'
-                            : filter === 'pending' ? 'Nothing left to review.' : 'No documents here.'}
+                            ? t('Pertinent documents will appear here as the model reads them.')
+                            : filter === 'pending' ? t('Nothing left to review.') : t('No documents here.')}
                     </Typography>
                 ) : (
                     <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: inModule ? '1fr' : '1fr 1fr' } }}>
@@ -457,8 +451,8 @@ export default function DocumentAiSearch({ moduleTable: fixedModule = null }) {
                 >
                     <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.5 }}>
                         <FlagIcon color="primary" />
-                        <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1 }}>Flagged for review</Typography>
-                        <IconButton aria-label="Close" onClick={() => setDrawerOpen(false)}><CloseIcon /></IconButton>
+                        <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1 }}>{t('Flagged for review')}</Typography>
+                        <IconButton aria-label={t('Close')} onClick={() => setDrawerOpen(false)}><CloseIcon /></IconButton>
                     </Stack>
                     <Divider />
                     <Box sx={{ overflowY: 'auto', flexGrow: 1, minHeight: 0 }}>{review}</Box>

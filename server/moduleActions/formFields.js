@@ -1,6 +1,7 @@
 const { executeQuery } = require('../db');
 const valueListService = require('../services/valueListService');
 const ModuleActionError = require('./ModuleActionError');
+const { fieldLabel, humanize, listItemLabel, t } = require('../i18n');
 
 /*
  * Helpers for module actions whose forms edit the fields of a module (e.g. Convert Lead filling in
@@ -9,12 +10,6 @@ const ModuleActionError = require('./ModuleActionError');
  */
 
 const IDENTIFIER = /^[a-z0-9_]+$/i;
-
-const humanize = (name) => String(name)
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 
 const INPUT_TYPES = {
     'VARCHAR(255)': 'text',
@@ -47,12 +42,12 @@ const getModuleFields = async (tableName) => {
         fields.set(row.field_name, {
             name: row.field_name,
             type: row.field_type,
-            label: humanize(row.field_name),
+            label: fieldLabel(tableName, row.field_name),
             inputType,
             isRequired: Boolean(row.is_required),
             relatedTable: row.related_table || null,
             ...(row.field_type === 'LIST' && {
-                options: (listItems.get(row.list_id) || []).map((item) => ({ value: item.key, label: item.label }))
+                options: (listItems.get(row.list_id) || []).map((item) => ({ value: item.key, label: listItemLabel(row.list_id, item.key, item.label) }))
             })
         });
     }
@@ -91,7 +86,7 @@ const buildInputs = (moduleFields, specs, { prefix = '', showWhen } = {}) => spe
             type: field.inputType,
             default: toInputValue(field, spec.default),
             required: spec.required ?? field.isRequired,
-            ...(field.options && { options: [{ value: '', label: '— None —' }, ...field.options] }),
+            ...(field.options && { options: [{ value: '', label: t('— None —') }, ...field.options] }),
             ...(field.relatedTable && { relatedTable: field.relatedTable }),
             ...(spec.helperText && { helperText: spec.helperText }),
             ...(showWhen && { showWhen })
@@ -106,21 +101,21 @@ const parseInputValue = (field, raw) => {
 
     if (field.inputType === 'number') {
         const number = Number(value);
-        if (!Number.isFinite(number)) throw new ModuleActionError(`${field.label} must be a number.`);
-        if (field.type === 'INT' && !Number.isInteger(number)) throw new ModuleActionError(`${field.label} must be a whole number.`);
+        if (!Number.isFinite(number)) throw new ModuleActionError(t('{label} must be a number.', { label: field.label }));
+        if (field.type === 'INT' && !Number.isInteger(number)) throw new ModuleActionError(t('{label} must be a whole number.', { label: field.label }));
         return number;
     }
     if (field.inputType === 'record') {
         const id = Number(value);
-        if (!Number.isInteger(id) || id <= 0) throw new ModuleActionError(`Choose a valid record for ${field.label}.`);
+        if (!Number.isInteger(id) || id <= 0) throw new ModuleActionError(t('Choose a valid record for {label}.', { label: field.label }));
         return id;
     }
     if (field.inputType === 'date') {
-        if (Number.isNaN(new Date(value).getTime())) throw new ModuleActionError(`${field.label} must be a valid date.`);
+        if (Number.isNaN(new Date(value).getTime())) throw new ModuleActionError(t('{label} must be a valid date.', { label: field.label }));
         return String(value);
     }
     if (field.inputType === 'select' && !field.options.some((option) => option.value === String(value))) {
-        throw new ModuleActionError(`"${value}" is not a valid ${field.label}.`);
+        throw new ModuleActionError(t('"{value}" is not a valid {label}.', { value, label: field.label }));
     }
     return value;
 };
@@ -156,14 +151,14 @@ const labelOfRow = (row) => {
 const recordLabel = async (tableName, id) => {
     if (!IDENTIFIER.test(String(tableName)) || !Number.isInteger(Number(id))) return `#${id}`;
     const rows = await executeQuery(`SELECT * FROM \`${tableName}\` WHERE id = ?`, [Number(id)]);
-    return rows.length ? labelOfRow(rows[0]) : `#${id} (not found)`;
+    return rows.length ? labelOfRow(rows[0]) : t('#{id} (not found)', { id });
 };
 
 // A value as shown on the review step
 const displayValue = async (field, value) => {
     if (value === null || value === undefined || value === '') return '';
     // Unticked boxes are left out of the review, like empty fields
-    if (field.inputType === 'boolean') return value ? 'Yes' : '';
+    if (field.inputType === 'boolean') return value ? t('Yes') : '';
     if (field.inputType === 'select') return field.options.find((option) => option.value === String(value))?.label || String(value);
     if (field.inputType === 'record') return `${await recordLabel(field.relatedTable, value)} (#${value})`;
     if (field.inputType === 'date') return toDateInput(value);

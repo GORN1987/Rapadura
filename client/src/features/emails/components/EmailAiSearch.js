@@ -15,26 +15,27 @@ import {
     cancelAiSearch, deleteAiSearch, fetchAiSearch, fetchAiSearches, setAiFlagStatus, startAiSearch
 } from '../api/emailAiSearchApi';
 import { formatDuration, timingText } from '../../../utils/aiSearchTiming';
+import { formatDateTimeLong, t } from '../../../i18n';
 
 const POLL_MS = 2500;
 
 const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 
 const STATUS_LABELS = {
-    running: { label: 'Running', color: 'info' },
-    completed: { label: 'Completed', color: 'success' },
-    cancelled: { label: 'Cancelled', color: 'default' },
-    failed: { label: 'Failed', color: 'error' }
+    running: { get label() { return t('Running'); }, color: 'info' },
+    completed: { get label() { return t('Completed'); }, color: 'success' },
+    cancelled: { get label() { return t('Cancelled'); }, color: 'default' },
+    failed: { get label() { return t('Failed'); }, color: 'error' }
 };
 
 const FLAG_FILTERS = [
-    { value: 'pending', label: 'To review' },
-    { value: 'confirmed', label: 'Confirmed' },
-    { value: 'dismissed', label: 'Dismissed' },
-    { value: 'all', label: 'All' }
+    { value: 'pending', get label() { return t('To review'); } },
+    { value: 'confirmed', get label() { return t('Confirmed'); } },
+    { value: 'dismissed', get label() { return t('Dismissed'); } },
+    { value: 'all', get label() { return t('All'); } }
 ];
 
-const formatDate = (value) => (value ? new Date(value).toLocaleString() : '');
+const formatDate = (value) => (value ? formatDateTimeLong(value) : '');
 
 // One flagged email in the review drawer
 function FlagCard({ flag, onOpen, onSetStatus, busy }) {
@@ -44,18 +45,18 @@ function FlagCard({ flag, onOpen, onSetStatus, busy }) {
             <CardContent sx={{ pb: 1 }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
                     <Typography variant="subtitle2" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
-                        {email.subject || '(no subject)'}
+                        {email.subject || t('(no subject)')}
                     </Typography>
                     {flag.status !== 'pending' && (
                         <Chip
                             size="small"
-                            label={flag.status === 'confirmed' ? 'Confirmed' : 'Dismissed'}
+                            label={flag.status === 'confirmed' ? t('Confirmed') : t('Dismissed')}
                             color={flag.status === 'confirmed' ? 'success' : 'default'}
                         />
                     )}
                 </Stack>
                 <Typography variant="caption" color="text.secondary" component="div" sx={{ overflowWrap: 'anywhere' }}>
-                    {email.sender_email || 'Unknown sender'} · {formatDate(email.received_at)}
+                    {email.sender_email || t('Unknown sender')} · {formatDate(email.received_at)}
                 </Typography>
                 {flag.reason && (
                     <Stack direction="row" spacing={1} sx={{ mt: 1.25, p: 1, borderRadius: 1, bgcolor: 'action.hover' }}>
@@ -66,7 +67,7 @@ function FlagCard({ flag, onOpen, onSetStatus, busy }) {
             </CardContent>
             <CardActions sx={{ px: 2, pb: 1.5, pt: 0, flexWrap: 'wrap', gap: 0.5 }}>
                 <Button size="small" variant="outlined" onClick={() => onOpen(email)} sx={{ textTransform: 'none' }}>
-                    Open email
+                    {t('Open email')}
                 </Button>
                 <Box sx={{ flexGrow: 1 }} />
                 {flag.status === 'pending' ? (
@@ -75,13 +76,13 @@ function FlagCard({ flag, onOpen, onSetStatus, busy }) {
                             size="small" color="success" startIcon={<CheckIcon />} disabled={busy}
                             onClick={() => onSetStatus(flag, 'confirmed')} sx={{ textTransform: 'none' }}
                         >
-                            Confirm
+                            {t('Confirm')}
                         </Button>
                         <Button
                             size="small" color="inherit" startIcon={<BlockIcon />} disabled={busy}
                             onClick={() => onSetStatus(flag, 'dismissed')} sx={{ textTransform: 'none' }}
                         >
-                            Dismiss
+                            {t('Dismiss')}
                         </Button>
                     </>
                 ) : (
@@ -89,7 +90,7 @@ function FlagCard({ flag, onOpen, onSetStatus, busy }) {
                         size="small" color="inherit" startIcon={<UndoIcon />} disabled={busy}
                         onClick={() => onSetStatus(flag, 'pending')} sx={{ textTransform: 'none' }}
                     >
-                        Back to review
+                        {t('Back to review')}
                     </Button>
                 )}
             </CardActions>
@@ -127,7 +128,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
     useEffect(() => {
         loadSearches()
             .then((list) => { if (list.length) setActiveId(list[0].id); })
-            .catch((err) => setError(errorMessage(err, 'Failed to load the AI searches.')))
+            .catch((err) => setError(errorMessage(err, t('Failed to load the AI searches.'))))
             .finally(() => setLoaded(true));
     }, [loadSearches]);
 
@@ -139,7 +140,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
 
     useEffect(() => {
         if (!activeId) { setActive(null); return; }
-        loadActive(activeId).catch((err) => setError(errorMessage(err, 'Failed to load the AI search.')));
+        loadActive(activeId).catch((err) => setError(errorMessage(err, t('Failed to load the AI search.'))));
     }, [activeId, loadActive]);
 
     // Polls the running search for progress and new flags
@@ -151,7 +152,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                 const data = await loadActive(activeId);
                 if (data.search.status !== 'running') loadSearches();
             } catch (err) {
-                setError(errorMessage(err, 'Lost track of the AI search.'));
+                setError(errorMessage(err, t('Lost track of the AI search.')));
             }
         }, POLL_MS);
         return () => clearInterval(timer);
@@ -171,7 +172,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
             setFilter('pending');
             setDrawerOpen(true);
         } catch (err) {
-            setError(errorMessage(err, 'Failed to start the AI search.'));
+            setError(errorMessage(err, t('Failed to start the AI search.')));
         } finally {
             setBusy(false);
         }
@@ -184,18 +185,18 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
             await loadActive(activeId);
             await loadSearches();
         } catch (err) {
-            setError(errorMessage(err, 'Failed to cancel the AI search.'));
+            setError(errorMessage(err, t('Failed to cancel the AI search.')));
         }
     };
 
     const remove = async () => {
-        if (!activeId || !window.confirm('Delete this AI search and its flags?')) return;
+        if (!activeId || !window.confirm(t('Delete this AI search and its flags?'))) return;
         try {
             await deleteAiSearch(activeId);
             const list = await loadSearches();
             setActiveId(list[0]?.id || null);
         } catch (err) {
-            setError(errorMessage(err, 'Failed to delete the AI search.'));
+            setError(errorMessage(err, t('Failed to delete the AI search.')));
         }
     };
 
@@ -207,7 +208,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
             await setAiFlagStatus(flag.id, status);
             loadSearches();
         } catch (err) {
-            setError(errorMessage(err, 'Failed to update the flag.'));
+            setError(errorMessage(err, t('Failed to update the flag.')));
             loadActive(activeId);
         } finally {
             setBusy(false);
@@ -229,13 +230,13 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
             <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2 }}>
                 <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
                     <AutoAwesomeIcon color="primary" fontSize="small" />
-                    <Typography variant="subtitle1" fontWeight={700}>AI Search</Typography>
+                    <Typography variant="subtitle1" fontWeight={700}>{t('AI Search')}</Typography>
                     {model && <Chip size="small" variant="outlined" label={model} />}
                 </Stack>
 
                 {!configured ? (
                     <Alert severity="info">
-                        AI search is not set up yet. An admin must enter the Ollama address and model in Admin → AI Search Settings.
+                        {t('AI search is not set up yet. An admin must enter the Ollama address and model in Admin → AI Search Settings.')}
                     </Alert>
                 ) : (
                     <Box component="form" onSubmit={start}>
@@ -243,7 +244,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                             <TextField
                                 size="small"
                                 fullWidth
-                                placeholder='Describe what you are looking for, e.g. "invoices or payment requests from suppliers"'
+                                placeholder={t('Describe what you are looking for, e.g. "invoices or payment requests from suppliers"')}
                                 value={query}
                                 onChange={(e) => setQuery(e.target.value)}
                                 disabled={isRunning || busy}
@@ -256,7 +257,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                 disabled={!query.trim() || isRunning || busy}
                                 sx={{ textTransform: 'none', whiteSpace: 'nowrap', flexShrink: 0 }}
                             >
-                                Search with AI
+                                {t('Search with AI')}
                             </Button>
                             <Badge badgeContent={pendingCount} color="error" sx={{ flexShrink: 0 }}>
                                 <Button
@@ -266,7 +267,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                     disabled={!searches.length}
                                     sx={{ textTransform: 'none', whiteSpace: 'nowrap', width: '100%' }}
                                 >
-                                    Flagged emails
+                                    {t('Flagged emails')}
                                 </Button>
                             </Badge>
                         </Stack>
@@ -277,11 +278,10 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                     <Box sx={{ mt: 2 }}>
                         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 0.5 }}>
                             <Typography variant="body2" color="text.secondary">
-                                Reading emails for “{search.query}” · {search.processed}/{search.total} · {search.flagged} flagged
-                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
+                                {t('Reading emails for “{query}” · {processed}/{total} · {flagged} flagged{search}', { query: search.query, processed: search.processed, total: search.total, flagged: search.flagged, search: timingText(search, 'email') && ` · ${timingText(search, 'email')}` })}
                             </Typography>
                             <Button size="small" color="inherit" startIcon={<StopIcon />} onClick={cancel} sx={{ textTransform: 'none' }}>
-                                Cancel
+                                {t('Cancel')}
                             </Button>
                         </Stack>
                         <LinearProgress variant={search.processed ? 'determinate' : 'indeterminate'} value={progress} />
@@ -299,8 +299,8 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
             >
                 <Stack direction="row" alignItems="center" spacing={1} sx={{ px: 2, py: 1.5 }}>
                     <FlagIcon color="primary" />
-                    <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1 }}>Flagged for review</Typography>
-                    <IconButton aria-label="Close" onClick={() => setDrawerOpen(false)}><CloseIcon /></IconButton>
+                    <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1 }}>{t('Flagged for review')}</Typography>
+                    <IconButton aria-label={t('Close')} onClick={() => setDrawerOpen(false)}><CloseIcon /></IconButton>
                 </Stack>
                 <Divider />
 
@@ -310,7 +310,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                             select
                             size="small"
                             fullWidth
-                            label="Search"
+                            label={t('Search')}
                             value={activeId || ''}
                             onChange={(e) => setActiveId(Number(e.target.value))}
                         >
@@ -319,14 +319,13 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                                     <Box sx={{ minWidth: 0 }}>
                                         <Typography variant="body2" noWrap>{s.query}</Typography>
                                         <Typography variant="caption" color="text.secondary">
-                                            {formatDate(s.createdAt)} · {s.flagged} flagged{s.pending ? ` · ${s.pending} to review` : ''}
-                                            {s.status !== 'running' && s.durationSeconds != null ? ` · took ${formatDuration(s.durationSeconds)}` : ''}
+                                            {s.pending ? (s.status !== 'running' && s.durationSeconds != null ? t('{createdAt} · {flagged} flagged · {pending} to review · took {durationSeconds}', { createdAt: formatDate(s.createdAt), flagged: s.flagged, pending: s.pending, durationSeconds: formatDuration(s.durationSeconds) }) : t('{createdAt} · {flagged} flagged · {pending} to review', { createdAt: formatDate(s.createdAt), flagged: s.flagged, pending: s.pending })) : (s.status !== 'running' && s.durationSeconds != null ? t('{createdAt} · {flagged} flagged · took {durationSeconds}', { createdAt: formatDate(s.createdAt), flagged: s.flagged, durationSeconds: formatDuration(s.durationSeconds) }) : t('{createdAt} · {flagged} flagged', { createdAt: formatDate(s.createdAt), flagged: s.flagged }))}
                                         </Typography>
                                     </Box>
                                 </MenuItem>
                             ))}
                         </TextField>
-                        <Tooltip title="Delete this search">
+                        <Tooltip title={t('Delete this search')}>
                             <span>
                                 <IconButton onClick={remove} disabled={!activeId}><DeleteIcon /></IconButton>
                             </span>
@@ -337,9 +336,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1.5 }}>
                             <Chip size="small" label={STATUS_LABELS[search.status]?.label || search.status} color={STATUS_LABELS[search.status]?.color || 'default'} />
                             <Typography variant="caption" color="text.secondary">
-                                {search.processed}/{search.total} emails read · {search.flagged} flagged
-                                {search.errors ? ` · ${search.errors} not evaluated` : ''}
-                                {timingText(search, 'email') && ` · ${timingText(search, 'email')}`}
+                                {search.errors ? t('{processed}/{total} emails read · {flagged} flagged · {errors} not evaluated{search}', { processed: search.processed, total: search.total, flagged: search.flagged, errors: search.errors, search: timingText(search, 'email') && ` · ${timingText(search, 'email')}` }) : t('{processed}/{total} emails read · {flagged} flagged{search}', { processed: search.processed, total: search.total, flagged: search.flagged, search: timingText(search, 'email') && ` · ${timingText(search, 'email')}` })}
                             </Typography>
                             {isRunning && <CircularProgress size={14} />}
                         </Stack>
@@ -352,7 +349,7 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                             <Tab
                                 key={f.value}
                                 value={f.value}
-                                label={`${f.label}${f.value === 'all' ? ` (${flags.length})` : ` (${counts[f.value] || 0})`}`}
+                                label={f.value === 'all' ? `${f.label} (${flags.length})` : `${f.label} (${counts[f.value] || 0})`}
                                 sx={{ textTransform: 'none', minWidth: 0 }}
                             />
                         ))}
@@ -364,8 +361,8 @@ export default function EmailAiSearch({ onOpenEmail, onFlagsChange }) {
                     {visibleFlags.length === 0 ? (
                         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 4 }}>
                             {isRunning
-                                ? 'Pertinent emails will appear here as the model reads them.'
-                                : filter === 'pending' ? 'Nothing left to review.' : 'No emails here.'}
+                                ? t('Pertinent emails will appear here as the model reads them.')
+                                : filter === 'pending' ? t('Nothing left to review.') : t('No emails here.')}
                         </Typography>
                     ) : visibleFlags.map((flag) => (
                         <FlagCard key={flag.id} flag={flag} onOpen={onOpenEmail} onSetStatus={setFlagStatus} busy={busy} />

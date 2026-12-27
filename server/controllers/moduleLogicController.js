@@ -1,4 +1,5 @@
 const moduleLogicService = require('../services/moduleLogicService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof moduleLogicService.ModuleLogicError) {
@@ -15,7 +16,7 @@ class ModuleLogicController {
             const logic = await moduleLogicService.listForModule(req.params.tableName);
             return res.json({ success: true, logic });
         } catch (error) {
-            return sendError(res, error, 'Failed to load module logic');
+            return sendError(res, error, t('Failed to load module logic'));
         }
     }
 
@@ -25,7 +26,7 @@ class ModuleLogicController {
             await moduleLogicService.save(req.params.tableName, req.params.key, req.body);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to save module logic');
+            return sendError(res, error, t('Failed to save module logic'));
         }
     }
 }

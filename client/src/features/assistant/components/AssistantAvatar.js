@@ -9,17 +9,18 @@ import PetsIcon from '@mui/icons-material/Pets';
 import RocketLaunchIcon from '@mui/icons-material/RocketLaunch';
 import EmojiObjectsIcon from '@mui/icons-material/EmojiObjects';
 import { getUploadedFileUrl } from '../../dynamic-modules/api/moduleRecordsApi';
+import { t } from '../../../i18n';
 
 // Avatars the assistant can have besides an uploaded image (same keys as the server's AVATAR_PRESETS)
 export const AVATAR_PRESETS = [
-    { key: 'robot', label: 'Robot', Icon: SmartToyIcon, color: '#6366f1' },
-    { key: 'sparkles', label: 'Sparkles', Icon: AutoAwesomeIcon, color: '#14b8a6' },
-    { key: 'support', label: 'Support agent', Icon: SupportAgentIcon, color: '#0ea5e9' },
-    { key: 'brain', label: 'Brain', Icon: PsychologyIcon, color: '#ec4899' },
-    { key: 'face', label: 'Face', Icon: FaceIcon, color: '#f59e0b' },
-    { key: 'pet', label: 'Pet', Icon: PetsIcon, color: '#84cc16' },
-    { key: 'rocket', label: 'Rocket', Icon: RocketLaunchIcon, color: '#ef4444' },
-    { key: 'idea', label: 'Idea', Icon: EmojiObjectsIcon, color: '#8b5cf6' }
+    { key: 'robot', get label() { return t('Robot'); }, Icon: SmartToyIcon, color: '#6366f1' },
+    { key: 'sparkles', get label() { return t('Sparkles'); }, Icon: AutoAwesomeIcon, color: '#14b8a6' },
+    { key: 'support', get label() { return t('Support agent'); }, Icon: SupportAgentIcon, color: '#0ea5e9' },
+    { key: 'brain', get label() { return t('Brain'); }, Icon: PsychologyIcon, color: '#ec4899' },
+    { key: 'face', get label() { return t('Face'); }, Icon: FaceIcon, color: '#f59e0b' },
+    { key: 'pet', get label() { return t('Pet'); }, Icon: PetsIcon, color: '#84cc16' },
+    { key: 'rocket', get label() { return t('Rocket'); }, Icon: RocketLaunchIcon, color: '#ef4444' },
+    { key: 'idea', get label() { return t('Idea'); }, Icon: EmojiObjectsIcon, color: '#8b5cf6' }
 ];
 
 /**

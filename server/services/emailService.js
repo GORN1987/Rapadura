@@ -2,6 +2,7 @@ const imapService = require('./imapService');
 const { executeQuery } = require('../db');
 const { normalizeBody } = require('./emailBodyService');
 const emailLogService = require('./emailLogService');
+const { t } = require('../i18n');
 
 // Name of the user who reviewed an email (unread_emails e LEFT JOIN users u)
 const REVIEWER_NAME = `COALESCE(NULLIF(u.display_name, ''), NULLIF(TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))), ''), u.user_name, u.email)`;
@@ -33,7 +34,7 @@ class EmailService {
         const label = account.name ? `"${account.name}"` : `${account.username}@${account.host}`;
         try {
             if (!account.password) {
-                throw new Error(`The IMAP password of ${label} can't be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.`);
+                throw new Error(t('The IMAP password of {label} can\'t be read (missing, or EMAIL_SECRET_KEY changed). Enter it again in Email Settings.', { label }));
             }
             const count = await this.processAndFetchEmails(account.username, account.password, account.host, {
                 port: account.port,

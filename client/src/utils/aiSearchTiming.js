@@ -1,3 +1,5 @@
+import { t } from '../i18n';
+
 // Timing of an AI search (durationSeconds comes from the server: start to end, or to now while running)
 
 // 45s · 3m 12s · 1h 04m
@@ -23,10 +25,12 @@ export const timingText = (search, noun) => {
     if (search?.durationSeconds == null) return '';
     const running = search.status === 'running';
     const perItem = secondsPerItem(search);
-    const parts = [running ? `${formatDuration(search.durationSeconds)} elapsed` : `took ${formatDuration(search.durationSeconds)}`];
-    if (perItem != null) parts.push(`${formatPerItem(perItem)} per ${noun}`);
+    const parts = [running ? t('{durationSeconds} elapsed', { durationSeconds: formatDuration(search.durationSeconds) }) : t('took {duration}', { duration: formatDuration(search.durationSeconds) })];
+    if (perItem != null) parts.push(noun === 'email'
+        ? t('{perItem} per email', { perItem: formatPerItem(perItem) })
+        : t('{perItem} per document', { perItem: formatPerItem(perItem) }));
     if (running && perItem != null && search.total > search.processed) {
-        parts.push(`~${formatDuration(perItem * (search.total - search.processed))} left`);
+        parts.push(t('~{duration} left', { duration: formatDuration(perItem * (search.total - search.processed)) }));
     }
     return parts.join(' · ');
 };

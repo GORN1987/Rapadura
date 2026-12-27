@@ -9,6 +9,7 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlined';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlined';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
+import { t } from '../../../i18n';
 
 /*
  * The app's message boxes, in place of the browser's alert / confirm / prompt:
@@ -34,9 +35,9 @@ const TONES = {
 };
 
 const DEFAULTS = {
-    confirm: { title: 'Are you sure?', confirmText: 'Confirm', cancelText: 'Cancel', tone: 'question' },
-    alert: { title: 'Notice', confirmText: 'OK', tone: 'info' },
-    prompt: { title: 'Enter a value', confirmText: 'OK', cancelText: 'Cancel', tone: 'question', defaultValue: '' }
+    confirm: { get title() { return t('Are you sure?'); }, get confirmText() { return t('Confirm'); }, get cancelText() { return t('Cancel'); }, tone: 'question' },
+    alert: { get title() { return t('Notice'); }, confirmText: 'OK', tone: 'info' },
+    prompt: { get title() { return t('Enter a value'); }, confirmText: 'OK', get cancelText() { return t('Cancel'); }, tone: 'question', defaultValue: '' }
 };
 
 const DialogContext = createContext(null);
@@ -61,7 +62,7 @@ function MessageDialog({ request, onClose }) {
     const accept = () => {
         if (kind === 'confirm') return onClose(true);
         if (kind === 'alert') return onClose(undefined);
-        const problem = options.required && !value.trim() ? `Enter ${String(options.label || 'a value').toLowerCase()}.` : options.validate?.(value);
+        const problem = options.required && !value.trim() ? t('Enter {label}.', { label: String(options.label || t('a value')).toLowerCase() }) : options.validate?.(value);
         if (problem) {
             setError(problem);
             return undefined;

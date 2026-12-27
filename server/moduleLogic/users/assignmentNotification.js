@@ -3,6 +3,7 @@ const emailAccountService = require('../../services/emailAccountService');
 const outboundEmailService = require('../../services/outboundEmailService');
 const emailLogService = require('../../services/emailLogService');
 const { getPrimaryEmail } = require('../../services/emailAddresses');
+const { fieldLabel, moduleLabel, runWithLanguage, t } = require('../../i18n');
 
 /*
  * Emails a user at their primary address when a record is assigned to them: a record is created
@@ -20,7 +21,6 @@ const NAME_COLUMNS = ['name', 'display_name', 'full_name', 'subject', 'title', '
 const SYSTEM_MODULE_PATHS = { users: '/users', teams: '/admin/teams' };
 
 const clientUrl = () => (process.env.CLIENT_ORIGIN || 'http://localhost:3000').replace(/\/+$/, '');
-const humanize = (name) => String(name).replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 const escapeHtml = (value) => String(value)
     .replace(/&/g, '&amp;')
@@ -51,7 +51,7 @@ const getUserFieldOptions = async () => {
     `);
     return rows.map((row) => ({
         value: `${row.tableName}.${row.field}`,
-        label: `${row.moduleName || humanize(row.tableName)} › ${humanize(row.field)}`,
+        label: `${moduleLabel(row.tableName, row.moduleName)} › ${fieldLabel(row.tableName, row.field)}`,
         field: row.field
     }));
 };
@@ -68,7 +68,7 @@ const describeActor = async (actor) => {
         if (user) return personName(user);
     }
     if (actor?.email) return actor.email;
-    return actor?.is_admin ? 'An administrator' : 'Someone';
+    return actor?.is_admin ? t('An administrator') : t('Someone');
 };
 
 // Replaces {{placeholder}}s; the HTML version escapes the values and links the record
@@ -96,17 +96,26 @@ const notifyAssignee = async (context, assigneeId, field) => {
         return;
     }
 
+    // The standard message goes out in the language of the user it is for; a message an admin wrote stays as is
+    const isStandard = (value, standard) => !value || value === standard || value === t(standard);
+    const subjectTemplate = isStandard(config.subject, DEFAULT_SUBJECT) ? null : config.subject;
+    const bodyTemplate = isStandard(config.body, DEFAULT_BODY) ? null : config.body;
+
     const [module] = await executeQuery('SELECT display_name FROM registry_modules WHERE table_name = ?', [tableName]);
-    const values = {
+    const { values, subject, text, html } = await runWithLanguage(assignee.language, async () => {
+        const messageValues = {
         user: personName(assignee),
         record: recordLabel(after),
-        module: module?.display_name || humanize(tableName),
+        module: moduleLabel(tableName, module?.display_name),
         assigned_by: await describeActor(actor),
         link: `${clientUrl()}${SYSTEM_MODULE_PATHS[tableName] || `/modules/${tableName}`}/${recordId}`
     };
-
-    const subject = render(config.subject || DEFAULT_SUBJECT, values).text;
-    const { text, html } = render(config.body || DEFAULT_BODY, values);
+        return {
+            values: messageValues,
+            subject: render(subjectTemplate ?? t(DEFAULT_SUBJECT), messageValues).text,
+            ...render(bodyTemplate ?? t(DEFAULT_BODY), messageValues)
+        };
+    });
     await outboundEmailService.sendMail({ to, subject, text, html }, config.outboundAccountId || null, { ...logContext, record: values.record });
 };
 
@@ -145,8 +154,8 @@ const handleSave = async (context) => {
 
 module.exports = {
     key: 'assignment_notification',
-    name: 'Assignment Notification',
-    description: 'Emails users at their primary email address when a record is assigned to them.',
+    get name() { return t('Assignment Notification'); },
+    get description() { return t('Emails users at their primary email address when a record is assigned to them.'); },
     // Records of any module can be assigned to a user
     triggers: '*',
     defaultEnabled: false,
@@ -157,42 +166,42 @@ module.exports = {
         return [
             {
                 key: 'fields',
-                label: 'Assignment Fields',
+                label: t('Assignment Fields'),
                 type: 'multiselect',
                 options: fieldOptions.map(({ value, label }) => ({ value, label })),
                 default: fieldOptions.filter((option) => option.field === 'assigned_user').map((option) => option.value),
-                helperText: 'User fields that assign a record. The user set in one of them is notified.'
+                helperText: t('User fields that assign a record. The user set in one of them is notified.')
             },
             {
                 key: 'outboundAccountId',
-                label: 'Send From',
+                label: t('Send From'),
                 type: 'select',
                 options: [
-                    { value: '', label: 'Default outbound account' },
-                    ...accounts.map((account) => ({ value: String(account.id), label: `${account.name}${account.isDefault ? ' (default)' : ''}` }))
+                    { value: '', label: t('Default outbound account') },
+                    ...accounts.map((account) => ({ value: String(account.id), label: account.isDefault ? t('{name} (default)', { name: account.name }) : `${account.name}` }))
                 ],
                 default: '',
-                helperText: 'Outbound accounts are managed in Admin › Email Settings.'
+                helperText: t('Outbound accounts are managed in Admin › Email Settings.')
             },
             {
                 key: 'notifySelf',
-                label: 'Notify users who assign a record to themselves',
+                label: t('Notify users who assign a record to themselves'),
                 type: 'boolean',
                 default: false
             },
             {
                 key: 'subject',
-                label: 'Subject',
+                label: t('Subject'),
                 type: 'text',
-                default: DEFAULT_SUBJECT,
-                helperText: `Placeholders: ${PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ')}`
+                default: t(DEFAULT_SUBJECT),
+                helperText: t('Placeholders: {placeholders}', { placeholders: PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ') })
             },
             {
                 key: 'body',
-                label: 'Message',
+                label: t('Message'),
                 type: 'textarea',
-                default: DEFAULT_BODY,
-                helperText: `Placeholders: ${PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ')}`
+                default: t(DEFAULT_BODY),
+                helperText: t('Placeholders: {placeholders}', { placeholders: PLACEHOLDERS.map((key) => `{{${key}}}`).join(', ') })
             }
         ];
     },

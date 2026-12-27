@@ -10,6 +10,7 @@ import api from '../../../api';
 import ModuleIconPicker from '../../../components/ui/ModuleIconPicker';
 import { DEFAULT_MODULE_ICON } from '../../../components/ui/moduleIcons';
 import FieldSettingsDialog, { getFieldTypeLabel } from './FieldSettingsDialog';
+import { rich, t } from '../../../i18n';
 
 function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'create' }) {
     const [displayName, setDisplayName] = useState('');
@@ -75,7 +76,7 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
             setFields([
                 { 
                     id: 'core-name', 
-                    label: 'Name', 
+                    label: t('Name'), 
                     name: 'name', 
                     type: 'VARCHAR(255)', 
                     relatedTable: '', 
@@ -133,19 +134,19 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
         setStatus({ type: '', message: '' });
 
         if (!displayName.trim() || !tableName.trim()) {
-            return setStatus({ type: 'error', message: 'A valid Module Display Name is required.' });
+            return setStatus({ type: 'error', message: t('A valid Module Display Name is required.') });
         }
         if (fields.some(f => !f.label.trim() || !f.name.trim())) {
-            return setStatus({ type: 'error', message: 'All active database fields require valid names and custom labels.' });
+            return setStatus({ type: 'error', message: t('All active database fields require valid names and custom labels.') });
         }
         if (fields.some(f => f.type === 'RELATIONSHIP' && !f.relatedTable)) {
-            return setStatus({ type: 'error', message: 'All Relationship attributes must identify a Target table.' });
+            return setStatus({ type: 'error', message: t('All Relationship attributes must identify a Target table.') });
         }
         if (fields.some(f => f.type === 'LIST' && !f.listId)) {
-            return setStatus({ type: 'error', message: 'Every List field must have a value list chosen.' });
+            return setStatus({ type: 'error', message: t('Every List field must have a value list chosen.') });
         }
         if (fields.some(f => f.isRequired && f.isReadOnly)) {
-            return setStatus({ type: 'error', message: 'Conflicting logic detected: Fields cannot be designated as both Required and Read-Only.' });
+            return setStatus({ type: 'error', message: t('Conflicting logic detected: Fields cannot be designated as both Required and Read-Only.') });
         }
 
         setLoading(true);
@@ -169,10 +170,10 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
             if (response.data.success) {
                 if (onModuleCreated) onModuleCreated();
             } else {
-                setStatus({ type: 'error', message: response.data.message || 'Failed to save schema configurations.' });
+                setStatus({ type: 'error', message: response.data.message || t('Failed to save schema configurations.') });
             }
         } catch (err) {
-            setStatus({ type: 'error', message: err.response?.data?.message || 'Network interface validation error.' });
+            setStatus({ type: 'error', message: err.response?.data?.message || t('Network interface validation error.') });
         } finally {
             setLoading(false);
         }
@@ -183,7 +184,7 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
                 {onBack && <IconButton onClick={onBack} disabled={loading}><BackIcon /></IconButton>}
                 <Typography variant="h5" fontWeight="600">
-                    {mode === 'create' ? 'Create New Module' : 'Modify Module Schema Layout'}
+                    {mode === 'create' ? t('Create New Module') : t('Modify Module Schema Layout')}
                 </Typography>
             </Box>
 
@@ -193,10 +194,10 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                 <Grid container spacing={3}>
                     <Grid size={{ xs: 12, md: 5 }}>
                         <TextField
-                            label="Module Display Name"
+                            label={t('Module Display Name')}
                             fullWidth
                             required
-                            placeholder="e.g., Application Users"
+                            placeholder={t('e.g., Application Users')}
                             value={displayName}
                             onChange={handleDisplayNameChange}
                             disabled={loading || mode === 'edit'}
@@ -204,11 +205,11 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                     </Grid>
                     <Grid size={{ xs: 12, sm: 8, md: 4 }}>
                         <TextField
-                            label="Generated Database Table Name"
+                            label={t('Generated Database Table Name')}
                             fullWidth
                             disabled
                             value={tableName}
-                            helperText="Automated security format conversion map identifier string."
+                            helperText={t('Automated security format conversion map identifier string.')}
                         />
                     </Grid>
                     <Grid size={{ xs: 12, sm: 4, md: 3 }}>
@@ -216,9 +217,13 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                     </Grid>
                     <Grid size={12}>
                         <Divider sx={{ my: 1 }} />
-                        <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>Module Row Architecture Fields</Typography>
+                        <Typography variant="subtitle1" fontWeight="600" sx={{ mb: 1 }}>{t('Module Row Architecture Fields')}</Typography>
                         <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
-                            ⚠️ Every module enforces a mandatory baseline <b>Name</b> identification column rule. Every module also gets the out-of-the-box <b>Date Entered</b> and <b>Date Modified</b> fields: they are filled automatically, read-only, and can be placed in layouts and list views like any other field.
+                            {rich('⚠️ Every module enforces a mandatory baseline {name} identification column rule. Every module also gets the out-of-the-box {entered} and {modified} fields: they are filled automatically, read-only, and can be placed in layouts and list views like any other field.', {
+                                name: <b>{t('Name')}</b>,
+                                entered: <b>{t('Date Entered')}</b>,
+                                modified: <b>{t('Date Modified')}</b>
+                            })}
                         </Typography>
                     </Grid>
 
@@ -227,8 +232,8 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                             <Table size="small">
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.subtle', width: '55%' }}>Field</TableCell>
-                                        <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.subtle' }}>Type</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.subtle', width: '55%' }}>{t('Field')}</TableCell>
+                                        <TableCell sx={{ fontWeight: 700, bgcolor: 'surface.subtle' }}>{t('Type')}</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
@@ -253,18 +258,18 @@ function ModuleCreator({ onModuleCreated, onBack, initialData = null, mode = 'cr
                             </Table>
                         </TableContainer>
                         <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
-                            Click a field to change its label, type, options (required, read-only, audit) or to delete it.
+                            {t('Click a field to change its label, type, options (required, read-only, audit) or to delete it.')}
                         </Typography>
                     </Grid>
 
                     <Grid size={12} sx={{ mt: 1 }}>
                         <Button variant="outlined" startIcon={<AddIcon />} onClick={handleAddField} disabled={loading}>
-                            Add Field
+                            {t('Add Field')}
                         </Button>
                     </Grid>
                     <Grid size={12} sx={{ mt: 2 }}>
                         <Button type="submit" variant="contained" startIcon={<SaveIcon />} disabled={loading} sx={{ py: 1.2, px: 4, borderRadius: '8px', bgcolor: 'primary.main' }}>
-                            {loading ? 'Processing Schema...' : mode === 'create' ? 'Confirm & Deploy Master Layout' : 'Save Extended Changes'}
+                            {loading ? t('Processing Schema...') : mode === 'create' ? t('Confirm & Deploy Master Layout') : t('Save Extended Changes')}
                         </Button>
                     </Grid>
                 </Grid>

@@ -1,4 +1,5 @@
 const teamService = require('../services/teamService');
+const { t } = require('../i18n');
 
 class TeamController {
     // GET /api/teams/options — every team, for the "Teams" field picker (any signed-in user)
@@ -8,7 +9,7 @@ class TeamController {
             return res.json({ success: true, teams });
         } catch (error) {
             console.error('Failed loading team options:', error);
-            return res.status(500).json({ success: false, message: 'Failed to load teams.' });
+            return res.status(500).json({ success: false, message: t('Failed to load teams.') });
         }
     }
 }

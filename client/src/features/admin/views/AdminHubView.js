@@ -2,15 +2,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Typography, Grid, Card, CardActionArea, CardContent } from '@mui/material';
+import { t } from '../../../i18n';
 
 export default function AdminHubView({ options }) {
     return (
         <Box>
             <Typography variant="h4" gutterBottom fontWeight="700" sx={{ color: 'text.primary', mb: 1 }}>
-                Admin Configuration Control
+                {t('Admin Configuration Control')}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
-                Select an advanced administrative tool to manage metadata architecture styles or IMAP pipelines.
+                {t('Select an advanced administrative tool to manage metadata architecture styles or IMAP pipelines.')}
             </Typography>
             <Grid container spacing={3}>
                 {options.map((option) => (

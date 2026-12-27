@@ -5,6 +5,7 @@ const teamService = require('./teamService');
 const uploadService = require('./uploadService');
 const { extractContent } = require('./documentContentService');
 const { hasModulePermission } = require('../middlewares/authorizeModule');
+const { fieldLabel, moduleLabel, t } = require('../i18n');
 
 /*
  * AI search of the documents: the files uploaded to the FILE fields of module records, through Ollama.
@@ -182,7 +183,7 @@ class DocumentAiSearchService {
             const table = row.module_table_name;
             if (moduleTable && table !== moduleTable) continue;
             if (!isIdentifier(table) || !isIdentifier(row.field_name) || !hasModulePermission(user, table, 'read')) continue;
-            if (!modules.has(table)) modules.set(table, { name: row.display_name, fields: [] });
+            if (!modules.has(table)) modules.set(table, { name: moduleLabel(table, row.display_name), fields: [] });
             modules.get(table).fields.push(row.field_name);
         }
 
@@ -232,32 +233,32 @@ class DocumentAiSearchService {
 
     async getSearchRow(searchId, user) {
         const rows = await executeQuery(`SELECT s.*, ${DURATION_COLUMN} FROM \`${SEARCHES_TABLE}\` s WHERE s.id = ?`, [searchId]);
-        if (!rows.length) fail('Search not found.', 404);
-        if (!user.is_admin && rows[0].user_id !== user.id) fail('Search not found.', 404);
+        if (!rows.length) fail(t('Search not found.'), 404);
+        if (!user.is_admin && rows[0].user_id !== user.id) fail(t('Search not found.'), 404);
         return rows[0];
     }
 
     // Starts a search of the user's documents for `query` (all modules, or `moduleTable`); resolves to the new search
     async startSearch(user, { query, moduleTable } = {}) {
         const text = String(query || '').trim();
-        if (!text) fail('Describe what you are looking for.');
-        if (text.length > MAX_QUERY_LENGTH) fail(`Keep the request under ${MAX_QUERY_LENGTH} characters.`);
+        if (!text) fail(t('Describe what you are looking for.'));
+        if (text.length > MAX_QUERY_LENGTH) fail(t('Keep the request under {maxQueryLength} characters.', { maxQueryLength: MAX_QUERY_LENGTH }));
         const table = moduleTable ? String(moduleTable) : null;
-        if (table && !isIdentifier(table)) fail('Unknown module.');
+        if (table && !isIdentifier(table)) fail(t('Unknown module.'));
 
         const settings = await aiSettingsService.getSettings();
         if (!settings.configured) {
-            fail('AI search is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.', 409);
+            fail(t('AI search is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.'), 409);
         }
 
         const active = await executeQuery(
             `SELECT id FROM \`${SEARCHES_TABLE}\` WHERE user_id = ? AND status = 'running'`,
             [user.id]
         );
-        if (active.length) fail('You already have a document AI search running. Wait for it to finish or cancel it.', 409);
+        if (active.length) fail(t('You already have a document AI search running. Wait for it to finish or cancel it.'), 409);
 
         const documents = await this.listDocuments(user, table);
-        if (!documents.length) fail(table ? 'This module has no documents you can see.' : 'There are no documents you can see.', 409);
+        if (!documents.length) fail(table ? t('This module has no documents you can see.') : t('There are no documents you can see.'), 409);
 
         const result = await executeQuery(
             `INSERT INTO \`${SEARCHES_TABLE}\` (user_id, query_text, module_table, model, status, total_count) VALUES (?, ?, ?, ?, 'running', ?)`,
@@ -429,11 +430,11 @@ class DocumentAiSearchService {
 
             if (signal.aborted) return finish('cancelled');
             if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                return finish('failed', `Stopped after ${MAX_CONSECUTIVE_ERRORS} failures in a row. Last error: ${lastError}`);
+                return finish('failed', t('Stopped after {maxConsecutiveErrors} failures in a row. Last error: {lastError}', { maxConsecutiveErrors: MAX_CONSECUTIVE_ERRORS, lastError }));
             }
             const notes = [
-                lastError && `Some documents could not be evaluated. Last error: ${lastError}`,
-                skipped.size && `Skipped: ${skipSummary()}`
+                lastError && t('Some documents could not be evaluated. Last error: {lastError}', { lastError }),
+                skipped.size && t('Skipped: {value}', { value: skipSummary() })
             ].filter(Boolean);
             return finish('completed', notes.join(' ') || null);
         } catch (err) {
@@ -480,10 +481,10 @@ class DocumentAiSearchService {
             createdAt: row.created_at,
             document: {
                 moduleTable: row.module_table,
-                moduleName: row.display_name || row.module_table,
+                moduleName: moduleLabel(row.module_table, row.display_name),
                 recordId: row.record_id,
                 recordLabel: row.record_label || '',
-                field: row.field_name,
+                field: fieldLabel(row.module_table, row.field_name),
                 path: row.file_path,
                 fileName: uploadService.getOriginalName(row.file_path)
             }
@@ -492,9 +493,9 @@ class DocumentAiSearchService {
     }
 
     async setFlagStatus(flagId, status, user) {
-        if (!FLAG_STATUSES.includes(status)) fail('Unknown review status.');
+        if (!FLAG_STATUSES.includes(status)) fail(t('Unknown review status.'));
         const rows = await executeQuery(`SELECT search_id FROM \`${FLAGS_TABLE}\` WHERE id = ?`, [flagId]);
-        if (!rows.length) fail('Flag not found.', 404);
+        if (!rows.length) fail(t('Flag not found.'), 404);
         await this.getSearchRow(rows[0].search_id, user); // ownership
         await executeQuery(`UPDATE \`${FLAGS_TABLE}\` SET status = ? WHERE id = ?`, [status, flagId]);
     }

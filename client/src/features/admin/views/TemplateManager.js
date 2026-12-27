@@ -16,6 +16,7 @@ import { deleteTemplate, fetchTemplate, fetchTemplates, saveTemplate, uploadTemp
 import { fieldChipHtml, fieldsTableHtml } from '../utils/templateFields';
 import { formatDateTime } from '../../dynamic-modules/utils/fieldTypes';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { t } from '../../../i18n';
 
 const BASE_PATH = '/admin/templates';
 const ALL_MODULES = '';
@@ -41,18 +42,18 @@ function TemplateList({ modules, moduleName }) {
 
     const handleDelete = async (template) => {
         const confirmed = await dialogs.confirm({
-            title: 'Delete template?',
-            message: `"${template.name}" will be removed from every record's Actions menu. This cannot be undone.`,
-            confirmText: 'Delete',
+            title: t('Delete template?'),
+            message: t('"{name}" will be removed from every record\'s Actions menu. This cannot be undone.', { name: template.name }),
+            confirmText: t('Delete'),
             tone: 'danger'
         });
         if (!confirmed) return;
         try {
             await deleteTemplate(template.id);
-            dialogs.notify('Template deleted.');
+            dialogs.notify(t('Template deleted.'));
             loadTemplates();
         } catch (err) {
-            dialogs.alert({ title: "Couldn't delete the template", message: err.response?.data?.message || 'Failed to delete the template.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t delete the template'), message: err.response?.data?.message || t('Failed to delete the template.'), tone: 'error' });
         }
     };
 
@@ -62,23 +63,23 @@ function TemplateList({ modules, moduleName }) {
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
                 <Box>
-                    <Typography variant="h5" fontWeight="700">Record Templates</Typography>
+                    <Typography variant="h5" fontWeight="700">{t('Record Templates')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        HTML documents filled with a record's values, available from the Actions menu of the module's records.
+                        {t('HTML documents filled with a record\'s values, available from the Actions menu of the module\'s records.')}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     <FormControl size="small" sx={{ minWidth: 200 }}>
-                        <InputLabel>Module</InputLabel>
-                        <Select value={moduleFilter} label="Module" onChange={(e) => setModuleFilter(e.target.value)}>
-                            <MenuItem value={ALL_MODULES}>All modules</MenuItem>
+                        <InputLabel>{t('Module')}</InputLabel>
+                        <Select value={moduleFilter} label={t('Module')} onChange={(e) => setModuleFilter(e.target.value)}>
+                            <MenuItem value={ALL_MODULES}>{t('All modules')}</MenuItem>
                             {modules.map((m) => (
                                 <MenuItem key={m.table_name} value={m.table_name}>{m.display_name}</MenuItem>
                             ))}
                         </Select>
                     </FormControl>
                     <Button variant="contained" startIcon={<AddIcon />} onClick={() => navigate(`${BASE_PATH}/new`)}>
-                        Create Template
+                        {t('Create Template')}
                     </Button>
                 </Box>
             </Box>
@@ -87,17 +88,17 @@ function TemplateList({ modules, moduleName }) {
                 <Table>
                     <TableHead>
                         <TableRow sx={{ bgcolor: 'surface.subtle' }}>
-                            <TableCell><strong>Template Name</strong></TableCell>
-                            <TableCell><strong>Module</strong></TableCell>
-                            <TableCell><strong>Last Modified</strong></TableCell>
-                            <TableCell align="right"><strong>Actions</strong></TableCell>
+                            <TableCell><strong>{t('Template Name')}</strong></TableCell>
+                            <TableCell><strong>{t('Module')}</strong></TableCell>
+                            <TableCell><strong>{t('Last Modified')}</strong></TableCell>
+                            <TableCell align="right"><strong>{t('Actions')}</strong></TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {visible.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={4} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                    {loaded ? 'No templates found. Click "Create Template" to add one.' : <CircularProgress size={24} />}
+                                    {loaded ? t('No templates found. Click "Create Template" to add one.') : <CircularProgress size={24} />}
                                 </TableCell>
                             </TableRow>
                         ) : (
@@ -107,10 +108,10 @@ function TemplateList({ modules, moduleName }) {
                                     <TableCell>{moduleName(template.module_name)}</TableCell>
                                     <TableCell>{formatDateTime(template.date_modified)}</TableCell>
                                     <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-                                        <IconButton color="primary" onClick={() => navigate(`${BASE_PATH}/${template.id}`)} title="Edit Template">
+                                        <IconButton color="primary" onClick={() => navigate(`${BASE_PATH}/${template.id}`)} title={t('Edit Template')}>
                                             <EditIcon fontSize="small" />
                                         </IconButton>
-                                        <IconButton color="error" onClick={() => handleDelete(template)} title="Delete Template">
+                                        <IconButton color="error" onClick={() => handleDelete(template)} title={t('Delete Template')}>
                                             <DeleteIcon fontSize="small" />
                                         </IconButton>
                                     </TableCell>
@@ -150,14 +151,14 @@ function TemplateEditorView({ templateId, modules }) {
             })
             .catch((err) => {
                 if (err.response?.status === 404) setNotFound(true);
-                else setError(err.response?.data?.message || 'Failed to load the template.');
+                else setError(err.response?.data?.message || t('Failed to load the template.'));
             })
             .finally(() => setLoading(false));
     }, [templateId, isNew]);
 
     const handleSave = async () => {
-        if (!name.trim()) return setError('Enter a template name.');
-        if (!moduleName) return setError('Select the module the template belongs to.');
+        if (!name.trim()) return setError(t('Enter a template name.'));
+        if (!moduleName) return setError(t('Select the module the template belongs to.'));
 
         setSaving(true);
         setError('');
@@ -166,8 +167,8 @@ function TemplateEditorView({ templateId, modules }) {
             navigate(BASE_PATH);
         } catch (err) {
             setError(err.response?.status === 413
-                ? 'The template is too large to save. Use smaller or linked images.'
-                : err.response?.data?.message || 'Failed to save the template.');
+                ? t('The template is too large to save. Use smaller or linked images.')
+                : err.response?.data?.message || t('Failed to save the template.'));
         } finally {
             setSaving(false);
         }
@@ -179,9 +180,9 @@ function TemplateEditorView({ templateId, modules }) {
     if (loading || notFound) {
         return (
             <Box sx={{ p: { xs: 0, sm: 3 } }}>
-                <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(BASE_PATH)} sx={{ mb: 2 }}>Back to Templates</Button>
+                <Button startIcon={<ArrowBackIcon />} onClick={() => navigate(BASE_PATH)} sx={{ mb: 2 }}>{t('Back to Templates')}</Button>
                 <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-                    {notFound ? <Typography color="text.secondary">Template "{templateId}" was not found.</Typography> : <CircularProgress />}
+                    {notFound ? <Typography color="text.secondary">{t('Template "{templateId}" was not found.', { templateId })}</Typography> : <CircularProgress />}
                 </Box>
             </Box>
         );
@@ -193,11 +194,11 @@ function TemplateEditorView({ templateId, modules }) {
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, gap: 2, flexWrap: 'wrap' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <IconButton onClick={() => navigate(BASE_PATH)} aria-label="Back to templates"><ArrowBackIcon /></IconButton>
-                    <Typography variant="h5" fontWeight="700">{isNew ? 'New Template' : 'Edit Template'}</Typography>
+                    <IconButton onClick={() => navigate(BASE_PATH)} aria-label={t('Back to templates')}><ArrowBackIcon /></IconButton>
+                    <Typography variant="h5" fontWeight="700">{isNew ? t('New Template') : t('Edit Template')}</Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1 }}>
-                    <Button color="inherit" onClick={() => navigate(BASE_PATH)} sx={{ textTransform: 'none' }}>Cancel</Button>
+                    <Button color="inherit" onClick={() => navigate(BASE_PATH)} sx={{ textTransform: 'none' }}>{t('Cancel')}</Button>
                     <Button
                         variant="contained"
                         startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
@@ -205,7 +206,7 @@ function TemplateEditorView({ templateId, modules }) {
                         disabled={saving}
                         sx={{ textTransform: 'none', fontWeight: 600 }}
                     >
-                        Save Template
+                        {t('Save Template')}
                     </Button>
                 </Box>
             </Box>
@@ -214,7 +215,7 @@ function TemplateEditorView({ templateId, modules }) {
 
             <Paper sx={{ p: 2, mb: 2, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                 <TextField
-                    label="Template Name"
+                    label={t('Template Name')}
                     size="small"
                     required
                     value={name}
@@ -223,8 +224,8 @@ function TemplateEditorView({ templateId, modules }) {
                     slotProps={{ htmlInput: { maxLength: 255 } }}
                 />
                 <FormControl size="small" required sx={{ flex: 1, minWidth: 220 }}>
-                    <InputLabel>Module</InputLabel>
-                    <Select value={moduleName} label="Module" onChange={(e) => setModuleName(e.target.value)}>
+                    <InputLabel>{t('Module')}</InputLabel>
+                    <Select value={moduleName} label={t('Module')} onChange={(e) => setModuleName(e.target.value)}>
                         {modules.map((m) => (
                             <MenuItem key={m.table_name} value={m.table_name}>{m.display_name}</MenuItem>
                         ))}
@@ -234,7 +235,7 @@ function TemplateEditorView({ templateId, modules }) {
 
             {moduleChanged && (
                 <Alert severity="warning" sx={{ mb: 2 }}>
-                    Fields already in the template belong to the previous module and may stay empty for this module's records.
+                    {t('Fields already in the template belong to the previous module and may stay empty for this module\'s records.')}
                 </Alert>
             )}
 
@@ -244,7 +245,7 @@ function TemplateEditorView({ templateId, modules }) {
                 </Grid>
                 <Grid size={{ xs: 12, md: 4, lg: 3 }}>
                     <Paper sx={{ p: 2, position: { md: 'sticky' }, top: { md: 16 }, maxHeight: { md: 'calc(100vh - 120px)' }, display: 'flex', flexDirection: 'column' }}>
-                        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>Fields</Typography>
+                        <Typography variant="subtitle1" fontWeight={700} sx={{ mb: 1 }}>{t('Fields')}</Typography>
                         <TemplateFieldPicker tableName={moduleName} onInsert={insertField} onInsertAll={insertAllFields} />
                     </Paper>
                 </Grid>

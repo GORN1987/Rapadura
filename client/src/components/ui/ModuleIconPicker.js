@@ -5,6 +5,7 @@ import {
 } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
 import { MODULE_ICONS, DEFAULT_MODULE_ICON, getModuleIcon, getModuleIconLabel } from './moduleIcons';
+import { t } from '../../i18n';
 
 /**
  * Button showing the module's current icon; opens a searchable grid of the standard icons.
@@ -43,19 +44,19 @@ function ModuleIconPicker({ value, onChange, disabled = false }) {
                 sx={{ height: 56, justifyContent: 'flex-start', textTransform: 'none', color: 'text.primary', borderColor: 'divider' }}
             >
                 <Box sx={{ textAlign: 'left' }}>
-                    <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>Module Icon</Typography>
+                    <Typography variant="caption" color="text.secondary" display="block" lineHeight={1.2}>{t('Module Icon')}</Typography>
                     <Typography variant="body2">{getModuleIconLabel(selectedKey)}</Typography>
                 </Box>
             </Button>
 
             <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ fontWeight: 700 }}>Choose a Module Icon</DialogTitle>
+                <DialogTitle sx={{ fontWeight: 700 }}>{t('Choose a Module Icon')}</DialogTitle>
                 <DialogContent dividers>
                     <TextField
                         autoFocus
                         fullWidth
                         size="small"
-                        placeholder="Search icons (e.g. account, case, invoice)"
+                        placeholder={t('Search icons (e.g. account, case, invoice)')}
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         sx={{ mb: 2 }}
@@ -63,7 +64,7 @@ function ModuleIconPicker({ value, onChange, disabled = false }) {
                     />
                     {visibleIcons.length === 0 ? (
                         <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: 'center' }}>
-                            No icons match "{search}".
+                            {t('No icons match "{search}".', { search })}
                         </Typography>
                     ) : (
                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))', gap: 1 }}>
@@ -92,11 +93,11 @@ function ModuleIconPicker({ value, onChange, disabled = false }) {
                         </Box>
                     )}
                     <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 2 }}>
-                        Icons from the open-source Material Icons set (Apache 2.0).
+                        {t('Icons from the open-source Material Icons set (Apache 2.0).')}
                     </Typography>
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={handleClose}>Cancel</Button>
+                    <Button onClick={handleClose}>{t('Cancel')}</Button>
                 </DialogActions>
             </Dialog>
         </>

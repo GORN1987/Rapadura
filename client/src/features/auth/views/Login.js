@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Paper, TextField, Button, Typography, Box, Alert, Divider } from '@mui/material';
 import api from '../../../api';
+import { getLanguage, rich, t } from '../../../i18n';
 
 function Login({ onLoginSuccess }) {
     const [email, setEmail] = useState('');
@@ -31,7 +32,7 @@ function Login({ onLoginSuccess }) {
                 });
             }
         } catch (err) {
-            setError(err.response?.data?.message || 'Google Authentication failed.');
+            setError(err.response?.data?.message || t('Google Authentication failed.'));
         } finally {
             setLoading(false);
         }
@@ -48,7 +49,7 @@ function Login({ onLoginSuccess }) {
 
             google.accounts.id.renderButton(
                 document.getElementById("googleSignInButton"),
-                { theme: "outline", size: "large", width: "100%" }
+                { theme: "outline", size: "large", width: "100%", locale: getLanguage() }
             );
         }
     }, []);
@@ -72,13 +73,13 @@ function Login({ onLoginSuccess }) {
                     token: data.token
                 });
             } else {
-                setError(data.message || 'Login failed.');
+                setError(data.message || t('Login failed.'));
             }
         } catch (err) {
             if (err.response?.data?.passwordChangeRequired) {
                 setChangingPassword(true);
             } else {
-                setError(err.response?.data?.message || 'Invalid credentials or server error.');
+                setError(err.response?.data?.message || t('Invalid credentials or server error.'));
             }
         } finally {
             setLoading(false);
@@ -88,15 +89,15 @@ function Login({ onLoginSuccess }) {
     const handleChangePassword = async (e) => {
         e.preventDefault();
         setError('');
-        if (newPassword.length < 8) return setError('The new password must have at least 8 characters.');
-        if (newPassword !== confirmPassword) return setError('The two new passwords do not match.');
+        if (newPassword.length < 8) return setError(t('The new password must have at least 8 characters.'));
+        if (newPassword !== confirmPassword) return setError(t('The two new passwords do not match.'));
 
         setLoading(true);
         try {
             const response = await api.post('/auth/change-password', { email, password, newPassword });
             onLoginSuccess({ user: response.data.user, token: response.data.token });
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to change the password.');
+            setError(err.response?.data?.message || t('Failed to change the password.'));
         } finally {
             setLoading(false);
         }
@@ -115,35 +116,35 @@ function Login({ onLoginSuccess }) {
             <Box sx={{ marginTop: { xs: 3, sm: 8 }, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <Paper elevation={3} sx={{ padding: { xs: 2.5, sm: 4 }, display: 'flex', flexDirection: 'column', width: '100%' }}>
                     <Typography component="h1" variant="h5" align="center" fontWeight="700" sx={{ color: 'primary.main' }}>
-                        Rapadura CRM
+                        {t('Rapadura CRM')}
                     </Typography>
                     <Typography variant="subtitle1" align="center" color="text.secondary" gutterBottom>
-                        Single Sign-On Login
+                        {t('Single Sign-On Login')}
                     </Typography>
                     
                     {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
                     {temporaryPassword && !changingPassword && (
                         <Alert severity="info" sx={{ mb: 2 }}>
-                            The root admin account was created. Your temporary password is{' '}
-                            <Box component="code" sx={{ fontWeight: 700, userSelect: 'all' }}>{temporaryPassword}</Box>.
-                            Copy it now: it is shown only once. Sign in with it to choose your own password.
+                            {rich('The root admin account was created. Your temporary password is {password}. Copy it now: it is shown only once. Sign in with it to choose your own password.', {
+                                password: <Box component="code" sx={{ fontWeight: 700, userSelect: 'all' }}>{temporaryPassword}</Box>
+                            })}
                         </Alert>
                     )}
 
                     {changingPassword ? (
                         <Box component="form" onSubmit={handleChangePassword} noValidate>
                             <Alert severity="warning" sx={{ mb: 1 }}>
-                                Your password is temporary. Choose a new password to continue.
+                                {t('Your password is temporary. Choose a new password to continue.')}
                             </Alert>
                             <TextField
                                 margin="normal"
                                 required
                                 fullWidth
-                                label="New Password"
+                                label={t('New Password')}
                                 type="password"
                                 autoComplete="new-password"
-                                helperText="At least 8 characters"
+                                helperText={t('At least 8 characters')}
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
                             />
@@ -151,17 +152,17 @@ function Login({ onLoginSuccess }) {
                                 margin="normal"
                                 required
                                 fullWidth
-                                label="Confirm New Password"
+                                label={t('Confirm New Password')}
                                 type="password"
                                 autoComplete="new-password"
                                 value={confirmPassword}
                                 onChange={(e) => setConfirmPassword(e.target.value)}
                             />
                             <Button type="submit" fullWidth variant="contained" disabled={loading} sx={{ mt: 3, mb: 1 }}>
-                                {loading ? 'Saving...' : 'Set Password and Sign In'}
+                                {loading ? t('Saving...') : t('Set Password and Sign In')}
                             </Button>
                             <Button fullWidth onClick={cancelPasswordChange} disabled={loading}>
-                                Back to Sign In
+                                {t('Back to Sign In')}
                             </Button>
                         </Box>
                     ) : null}
@@ -171,14 +172,14 @@ function Login({ onLoginSuccess }) {
                     {/* Render standard Google Sign In Button */}
                     <Box id="googleSignInButton" sx={{ mb: 2, mt: 1 }} />
 
-                    <Divider sx={{ my: 2 }}>OR</Divider>
+                    <Divider sx={{ my: 2 }}>{t('OR')}</Divider>
 
                     <Box component="form" onSubmit={handleSubmit} noValidate>
                         <TextField
                             margin="normal"
                             required
                             fullWidth
-                            label="Email Address"
+                            label={t('Email Address')}
                             autoComplete="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -187,7 +188,7 @@ function Login({ onLoginSuccess }) {
                             margin="normal"
                             required
                             fullWidth
-                            label="Password"
+                            label={t('Password')}
                             type="password"
                             autoComplete="current-password"
                             value={password}
@@ -200,7 +201,7 @@ function Login({ onLoginSuccess }) {
                             disabled={loading}
                             sx={{ mt: 3, mb: 2 }}
                         >
-                            {loading ? 'Verifying...' : 'Sign In'}
+                            {loading ? t('Verifying...') : t('Sign In')}
                         </Button>
                     </Box>
                     </Box>

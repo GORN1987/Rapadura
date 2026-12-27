@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
+const { t } = require('../i18n');
 
 /*
  * Files uploaded from the app (images placed in record templates, files of FILE fields), stored in
@@ -52,11 +53,11 @@ class UploadService {
      * Stores an image and returns { fileName, path } where path is its public URL path.
      */
     async saveImage(buffer) {
-        if (!Buffer.isBuffer(buffer) || !buffer.length) throw new UploadError('No image was received.');
-        if (buffer.length > MAX_IMAGE_BYTES) throw new UploadError('Images can be at most 10 MB.');
+        if (!Buffer.isBuffer(buffer) || !buffer.length) throw new UploadError(t('No image was received.'));
+        if (buffer.length > MAX_IMAGE_BYTES) throw new UploadError(t('Images can be at most 10 MB.'));
 
         const format = IMAGE_SIGNATURES.find((signature) => signature.matches(buffer));
-        if (!format) throw new UploadError('Only PNG, JPEG, GIF and WebP images can be uploaded.');
+        if (!format) throw new UploadError(t('Only PNG, JPEG, GIF and WebP images can be uploaded.'));
 
         await this.ensureDirectory();
         const fileName = `${crypto.randomBytes(16).toString('hex')}.${format.ext}`;
@@ -69,8 +70,8 @@ class UploadService {
      * value to save on the record.
      */
     async saveFieldFile(buffer, originalName) {
-        if (!Buffer.isBuffer(buffer) || !buffer.length) throw new UploadError('No file was received.');
-        if (buffer.length > MAX_FILE_BYTES) throw new UploadError('Files can be at most 25 MB.');
+        if (!Buffer.isBuffer(buffer) || !buffer.length) throw new UploadError(t('No file was received.'));
+        if (buffer.length > MAX_FILE_BYTES) throw new UploadError(t('Files can be at most 25 MB.'));
 
         await this.ensureDirectory();
         const safeName = toSafeFileName(originalName);

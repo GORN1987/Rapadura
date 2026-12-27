@@ -19,6 +19,7 @@ import RelationshipManager from './RelationshipManager';
 
 // Adjust path according to your project directory structure
 import LayoutDesigner from './LayoutDesigner';
+import { t } from '../../../i18n';
 
 const BASE_PATH = '/admin/modules';
 
@@ -73,7 +74,8 @@ function ModuleEditRoute({ modulesList, modulesLoaded, onSaveComplete, showNotif
 
                 const filteredFields = buildEditableFields(response.data.columns || []);
                 setModuleData({
-                    display_name: mod.display_name,
+                    // The name being edited is the original one, not its translation
+                    display_name: mod.source_name ?? mod.display_name,
                     table_name: mod.table_name,
                     icon: mod.icon,
                     fields: filteredFields.length > 0 ? filteredFields : [
@@ -82,7 +84,7 @@ function ModuleEditRoute({ modulesList, modulesLoaded, onSaveComplete, showNotif
                 });
             } catch (err) {
                 console.error('Failed loading module metadata details:', err);
-                showNotification('Error loading module details.', 'error');
+                showNotification(t('Error loading module details.'), 'error');
                 navigate(BASE_PATH);
             }
         };
@@ -93,7 +95,7 @@ function ModuleEditRoute({ modulesList, modulesLoaded, onSaveComplete, showNotif
     }, [mod?.table_name]);
 
     if (modulesLoaded && !mod) {
-        return <CenteredBox><Typography color="text.secondary">Module "{tableName}" was not found.</Typography></CenteredBox>;
+        return <CenteredBox><Typography color="text.secondary">{t('Module "{tableName}" was not found.', { tableName })}</Typography></CenteredBox>;
     }
 
     if (!moduleData) {
@@ -118,7 +120,7 @@ function ModuleLayoutRoute({ modulesList, modulesLoaded, onSaveComplete }) {
 
     if (!layoutModule) {
         return modulesLoaded
-            ? <CenteredBox><Typography color="text.secondary">Module "{tableName}" was not found.</Typography></CenteredBox>
+            ? <CenteredBox><Typography color="text.secondary">{t('Module "{tableName}" was not found.', { tableName })}</Typography></CenteredBox>
             : <CenteredBox><CircularProgress /></CenteredBox>;
     }
 
@@ -133,10 +135,10 @@ function ModuleLayoutRoute({ modulesList, modulesLoaded, onSaveComplete }) {
                         onClick={() => navigate(BASE_PATH)}
                         sx={{ textTransform: 'none', borderRadius: '6px' }}
                     >
-                        Back to Modules
+                        {t('Back to Modules')}
                     </Button>
                     <Typography variant="h5" sx={{ fontWeight: 'bold' }}>
-                        Layout Designer: {layoutModule.display_name}
+                        {t('Layout Designer: {display_name}', { display_name: layoutModule.display_name })}
                     </Typography>
                 </Box>
             </Box>
@@ -181,7 +183,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
             }
         } catch (err) {
             console.error("Could not fetch registry modules list", err);
-            showNotification('Failed to load module list.', 'error');
+            showNotification(t('Failed to load module list.'), 'error');
         } finally {
             setLoading(false);
             setModulesLoaded(true);
@@ -196,11 +198,11 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
         fetchModulesList();
         if (onModuleSidebarRefresh) onModuleSidebarRefresh();
         navigate(BASE_PATH);
-        showNotification('Module changes saved successfully.');
+        showNotification(t('Module changes saved successfully.'));
     };
 
     const handleLayoutSaveComplete = () => {
-        showNotification('Layout configuration saved successfully.');
+        showNotification(t('Layout configuration saved successfully.'));
         navigate(BASE_PATH);
         fetchModulesList();
     };
@@ -209,8 +211,8 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
         <Box sx={{ p: { xs: 0, sm: 2 }, maxWidth: 1100, mx: 'auto' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
                 <Box>
-                    <Typography variant="h4" fontWeight="700">Module Builder</Typography>
-                    <Typography variant="body2" color="text.secondary">Manage custom system data workspaces</Typography>
+                    <Typography variant="h4" fontWeight="700">{t('Module Builder')}</Typography>
+                    <Typography variant="body2" color="text.secondary">{t('Manage custom system data workspaces')}</Typography>
                 </Box>
                 <Button
                     variant="contained"
@@ -218,7 +220,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                     onClick={() => navigate(`${BASE_PATH}/new`)}
                     sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none' }}
                 >
-                    Create Module
+                    {t('Create Module')}
                 </Button>
             </Box>
 
@@ -231,16 +233,16 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                     <Table>
                         <TableHead sx={{ bgcolor: 'surface.subtle' }}>
                             <TableRow>
-                                <TableCell sx={{ fontWeight: 600 }}>Display Name</TableCell>
-                                <TableCell sx={{ fontWeight: 600 }}>Database Table Identifier</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 600, pr: 3 }}>Actions</TableCell>
+                                <TableCell sx={{ fontWeight: 600 }}>{t('Display Name')}</TableCell>
+                                <TableCell sx={{ fontWeight: 600 }}>{t('Database Table Identifier')}</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 600, pr: 3 }}>{t('Actions')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
                             {modulesList.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={3} align="center" sx={{ py: 4, color: 'text.secondary', fontStyle: 'italic' }}>
-                                        No modules created yet. Click 'Create Module' to open your fields form builder.
+                                        {t('No modules created yet. Click \'Create Module\' to open your fields form builder.')}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -252,7 +254,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                                                 {mod.display_name}
                                             </Box>
                                             {Boolean(mod.is_system) && (
-                                                <Chip label="System" size="small" color="primary" variant="outlined" sx={{ ml: 1, height: 20, fontSize: 11 }} />
+                                                <Chip label={t('System')} size="small" color="primary" variant="outlined" sx={{ ml: 1, height: 20, fontSize: 11 }} />
                                             )}
                                         </TableCell>
                                         <TableCell>
@@ -267,7 +269,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                                                     onClick={() => navigate(`${BASE_PATH}/${mod.table_name}/edit`)}
                                                     sx={{ textTransform: 'none' }}
                                                 >
-                                                    Edit Fields
+                                                    {t('Edit Fields')}
                                                 </Button>
                                                 <Button
                                                     size="small"
@@ -277,7 +279,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                                                     onClick={() => navigate(`${BASE_PATH}/${mod.table_name}/relationships`)}
                                                     sx={{ textTransform: 'none' }}
                                                 >
-                                                    Relationships
+                                                    {t('Relationships')}
                                                 </Button>
                                                 <Button
                                                     size="small"
@@ -291,7 +293,7 @@ function ModuleBuilderDashboard({ onModuleSidebarRefresh }) {
                                                         '&:hover': { bgcolor: '#6d28d9' }
                                                     }}
                                                 >
-                                                    Configure Layout
+                                                    {t('Configure Layout')}
                                                 </Button>
                                             </Stack>
                                         </TableCell>

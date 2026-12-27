@@ -1,8 +1,9 @@
 // src/utils/exportUtils.js
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable'; // Import autoTable directly
+import { t } from '../i18n';
 
-export const exportToPDF = (data, columns, title = 'Data Report') => {
+export const exportToPDF = (data, columns, title = t('Data Report')) => {
     if (!data.length) return;
 
     const doc = new jsPDF();

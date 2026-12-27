@@ -1,5 +1,6 @@
 const assistantService = require('../services/assistantService');
 const { OllamaError } = require('../services/ollamaService');
+const { t } = require('../i18n');
 
 const isKnownError = (error) => error instanceof assistantService.AssistantError || error instanceof OllamaError;
 
@@ -13,7 +14,7 @@ class AssistantController {
             return res.json({ success: true, ...(await assistantService.getInfo()) });
         } catch (error) {
             console.error('Failed to load the assistant:', error);
-            return res.status(500).json({ success: false, message: 'Failed to load the assistant.' });
+            return res.status(500).json({ success: false, message: t('Failed to load the assistant.') });
         }
     }
 
@@ -52,7 +53,7 @@ class AssistantController {
         } catch (error) {
             if (!controller.signal.aborted) {
                 if (!isKnownError(error)) console.error('Assistant turn failure:', error);
-                send({ type: 'error', message: isKnownError(error) ? error.message : 'The assistant failed. Please try again.' });
+                send({ type: 'error', message: isKnownError(error) ? error.message : t('The assistant failed. Please try again.') });
             }
         }
         res.end();

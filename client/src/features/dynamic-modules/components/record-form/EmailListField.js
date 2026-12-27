@@ -4,6 +4,7 @@ import AddIcon from '@mui/icons-material/Add';
 import StarIcon from '@mui/icons-material/Star';
 import StarBorderIcon from '@mui/icons-material/StarBorder';
 import { formatEmailList, getFieldLabel, isValidEmail, parseEmailList } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 /**
  * Read-only list of an EMAIL value's addresses, the primary (first) one marked when there are several.
@@ -18,7 +19,7 @@ export function EmailListDisplay({ value }) {
                         {address}
                     </Link>
                     {index === 0 && addresses.length > 1 && (
-                        <Chip label="Primary" size="small" color="primary" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
+                        <Chip label={t('Primary')} size="small" color="primary" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
                     )}
                     {index < addresses.length - 1 && <Typography variant="body2" color="text.disabled">·</Typography>}
                 </Box>
@@ -45,7 +46,7 @@ export default function EmailListField({ col, value, error, compact = false, onC
                 size="small"
                 error={Boolean(error)}
                 helperText={error || ''}
-                placeholder="primary@example.com, other@example.com"
+                placeholder={t('primary@example.com, other@example.com')}
                 inputProps={{ 'aria-label': label }}
                 value={value ?? ''}
                 onChange={(e) => onChange(e.target.value)}
@@ -62,7 +63,7 @@ export default function EmailListField({ col, value, error, compact = false, onC
         if (!typed.length) return true;
         const invalid = typed.find((address) => !isValidEmail(address));
         if (invalid) {
-            setDraftError(`"${invalid}" is not a valid email address.`);
+            setDraftError(t('"{invalid}" is not a valid email address.', { invalid }));
             return false;
         }
         commit([...addresses, ...typed]);
@@ -108,7 +109,7 @@ export default function EmailListField({ col, value, error, compact = false, onC
                                 onDelete={() => remove(address)}
                                 icon={isPrimary ? <StarIcon /> : <StarBorderIcon />}
                                 onClick={isPrimary ? undefined : () => makePrimary(address)}
-                                title={isPrimary ? 'Primary address' : 'Make this the primary address'}
+                                title={isPrimary ? t('Primary address') : t('Make this the primary address')}
                             />
                         );
                     })}
@@ -118,9 +119,9 @@ export default function EmailListField({ col, value, error, compact = false, onC
                 fullWidth
                 size="small"
                 type="email"
-                placeholder={addresses.length ? 'Add another email address' : 'Add an email address'}
+                placeholder={addresses.length ? t('Add another email address') : t('Add an email address')}
                 error={Boolean(draftError || error)}
-                inputProps={{ 'aria-label': `Add ${label}` }}
+                inputProps={{ 'aria-label': t('Add {label}', { label }) }}
                 value={draft}
                 onChange={(e) => { setDraft(e.target.value); setDraftError(''); }}
                 onKeyDown={handleKeyDown}
@@ -129,7 +130,7 @@ export default function EmailListField({ col, value, error, compact = false, onC
                     input: {
                         endAdornment: (
                             <InputAdornment position="end">
-                                <IconButton size="small" onClick={addDraft} disabled={!draft.trim()} title="Add address">
+                                <IconButton size="small" onClick={addDraft} disabled={!draft.trim()} title={t('Add address')}>
                                     <AddIcon fontSize="small" />
                                 </IconButton>
                             </InputAdornment>
@@ -138,7 +139,7 @@ export default function EmailListField({ col, value, error, compact = false, onC
                 }}
             />
             <FormHelperText error={Boolean(draftError || error)}>
-                {draftError || error || (addresses.length > 1 ? 'The starred address is the primary one: click another star to change it.' : ' ')}
+                {draftError || error || (addresses.length > 1 ? t('The starred address is the primary one: click another star to change it.') : ' ')}
             </FormHelperText>
         </Box>
     );

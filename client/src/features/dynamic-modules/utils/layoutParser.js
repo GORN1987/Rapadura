@@ -1,3 +1,5 @@
+import { t } from '../../../i18n';
+
 // Format width string (e.g. 50 -> "50%", "33.3" -> "33.3%")
 const formatColumnWidth = (width, columnCount) => {
     const fallback = `${100 / Math.max(1, columnCount)}%`;
@@ -54,7 +56,7 @@ export const buildRecordLayout = (layoutConfig, rawColumns, tableName, { mobile 
         if (tab.isProgrammatic) {
             return {
                 id: tab.id || `tab_${tabIdx}`,
-                title: tab.title || `Tab ${tabIdx + 1}`,
+                title: tab.title ? t(tab.title) : t('Tab {tabIdx}', { tabIdx: tabIdx + 1 }),
                 isProgrammatic: true,
                 componentName: tab.componentName || '',
                 columns: []
@@ -63,7 +65,7 @@ export const buildRecordLayout = (layoutConfig, rawColumns, tableName, { mobile 
 
         return {
             id: tab.id || `tab_${tabIdx}`,
-            title: tab.title || `Tab ${tabIdx + 1}`,
+            title: tab.title ? t(tab.title) : t('Tab {tabIdx}', { tabIdx: tabIdx + 1 }),
             columns: columns.map((col) => {
                 const fields = (col.fields || []).map((fieldItem) => {
                     const key = getLayoutFieldKey(fieldItem);
@@ -109,7 +111,7 @@ export const buildRecordLayout = (layoutConfig, rawColumns, tableName, { mobile 
     if (unplacedFields.length > 0) {
         const firstTab = tabs.find((tab) => !tab.isProgrammatic);
         if (!firstTab) {
-            tabs.unshift({ id: 'tab_details', title: 'Details', columns: [{ width: '100%', fields: unplacedFields }] });
+            tabs.unshift({ id: 'tab_details', title: t('Details'), columns: [{ width: '100%', fields: unplacedFields }] });
         } else {
             // Append to the shortest column of the first field tab
             if (firstTab.columns.length === 0) {

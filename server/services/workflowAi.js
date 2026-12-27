@@ -10,6 +10,7 @@
  */
 
 const { parseEmailList, isValidEmail } = require('./emailAddresses');
+const { t } = require('../i18n');
 
 // Field types an AI step can fill
 const OUTPUT_TYPES = ['VARCHAR(255)', 'TEXT', 'INT', 'DECIMAL(10,2)', 'BOOLEAN', 'DATETIME', 'EMAIL', 'URL', 'LIST'];
@@ -96,21 +97,21 @@ const toNumber = (value) => {
  * A value from the model as its field stores it: { ok: true, value } or { ok: false, reason }.
  */
 const coerceValue = (value, field) => {
-    if (isBlank(value)) return { ok: false, reason: 'no value' };
+    if (isBlank(value)) return { ok: false, reason: t('no value') };
     const text = String(value).trim();
 
     switch (field.type) {
         case 'INT': {
             const number = toNumber(value);
-            if (!Number.isFinite(number)) return { ok: false, reason: `"${text}" is not a number` };
+            if (!Number.isFinite(number)) return { ok: false, reason: t('"{text}" is not a number', { text }) };
             const rounded = Math.round(number);
-            if (Math.abs(rounded) > 2147483647) return { ok: false, reason: `${text} is too large` };
+            if (Math.abs(rounded) > 2147483647) return { ok: false, reason: t('{text} is too large', { text }) };
             return { ok: true, value: rounded };
         }
         case 'DECIMAL(10,2)': {
             const number = toNumber(value);
-            if (!Number.isFinite(number)) return { ok: false, reason: `"${text}" is not a number` };
-            if (Math.abs(number) > MAX_DECIMAL) return { ok: false, reason: `${text} is too large` };
+            if (!Number.isFinite(number)) return { ok: false, reason: t('"{text}" is not a number', { text }) };
+            if (Math.abs(number) > MAX_DECIMAL) return { ok: false, reason: t('{text} is too large', { text }) };
             return { ok: true, value: Math.round(number * 100) / 100 };
         }
         case 'BOOLEAN': {
@@ -119,7 +120,7 @@ const coerceValue = (value, field) => {
             const lower = text.toLowerCase();
             if (['true', 'yes', 'y', '1', 'sim'].includes(lower)) return { ok: true, value: 1 };
             if (['false', 'no', 'n', '0', 'não', 'nao'].includes(lower)) return { ok: true, value: 0 };
-            return { ok: false, reason: `"${text}" is not true or false` };
+            return { ok: false, reason: t('"{text}" is not true or false', { text }) };
         }
         case 'DATETIME': {
             const match = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(text);
@@ -127,19 +128,19 @@ const coerceValue = (value, field) => {
                 ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4] || 0), Number(match[5] || 0), Number(match[6] || 0))
                 : new Date(text);
             if (Number.isNaN(date.getTime()) || (match && date.getMonth() !== Number(match[2]) - 1)) {
-                return { ok: false, reason: `"${text}" is not a date` };
+                return { ok: false, reason: t('"{text}" is not a date', { text }) };
             }
             return { ok: true, value: `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` };
         }
         case 'EMAIL': {
             const addresses = parseEmailList(text.replace(/[<>"]/g, ' ')).filter(isValidEmail);
-            if (!addresses.length) return { ok: false, reason: `"${text}" holds no email address` };
+            if (!addresses.length) return { ok: false, reason: t('"{text}" holds no email address', { text }) };
             const joined = addresses.join(', ');
-            return joined.length > MAX_VARCHAR ? { ok: false, reason: 'too many addresses' } : { ok: true, value: joined };
+            return joined.length > MAX_VARCHAR ? { ok: false, reason: t('too many addresses') } : { ok: true, value: joined };
         }
         case 'URL': {
             const url = /^www\./i.test(text) ? `https://${text}` : text;
-            if (!/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(url) || url.length > MAX_VARCHAR) return { ok: false, reason: `"${text}" is not a web address` };
+            if (!/^https?:\/\/[^\s/$.?#][^\s]*$/i.test(url) || url.length > MAX_VARCHAR) return { ok: false, reason: t('"{text}" is not a web address', { text }) };
             return { ok: true, value: url };
         }
         case 'LIST': {
@@ -147,7 +148,7 @@ const coerceValue = (value, field) => {
             const lower = text.toLowerCase();
             const option = options.find((item) => String(item.key) === text)
                 || options.find((item) => String(item.key).toLowerCase() === lower || String(item.label).toLowerCase() === lower);
-            return option ? { ok: true, value: option.key } : { ok: false, reason: `"${text}" is not an item of the list` };
+            return option ? { ok: true, value: option.key } : { ok: false, reason: t('"{text}" is not an item of the list', { text }) };
         }
         case 'TEXT':
             return { ok: true, value: text.slice(0, MAX_TEXT) };
@@ -167,7 +168,7 @@ const resolveOutputs = (answer, targets, renderDefault = (text) => text) => {
     for (const target of targets) {
         const name = target.fieldInfo.name;
         const key = answer && Object.keys(answer).find((property) => property.toLowerCase() === name.toLowerCase());
-        const result = answer ? coerceValue(key === undefined ? null : answer[key], target.fieldInfo) : { ok: false, reason: 'the AI gave no answer' };
+        const result = answer ? coerceValue(key === undefined ? null : answer[key], target.fieldInfo) : { ok: false, reason: t('the AI gave no answer') };
         if (result.ok) {
             values[name] = result.value;
             outcomes.push({ field: name, source: 'ai' });

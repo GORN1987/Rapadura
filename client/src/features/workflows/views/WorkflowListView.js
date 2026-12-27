@@ -11,6 +11,7 @@ import { deleteWorkflow, fetchWorkflows, saveWorkflow } from '../api/workflowsAp
 import { formatDateTime } from '../../dynamic-modules/utils/fieldTypes';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
 import api from '../../../api';
+import { t } from '../../../i18n';
 
 // A new workflow starts with a start event on the stage
 const initialDefinition = () => ({
@@ -33,14 +34,14 @@ function CreateWorkflowDialog({ open, modules, defaultModule, onClose, onCreated
     }, [open, defaultModule]);
 
     const handleCreate = async () => {
-        if (!name.trim()) return setError('Enter a name.');
-        if (!moduleName) return setError('Choose a module.');
+        if (!name.trim()) return setError(t('Enter a name.'));
+        if (!moduleName) return setError(t('Choose a module.'));
         setSaving(true);
         try {
             const { id } = await saveWorkflow(null, { name: name.trim(), module_name: moduleName, enabled: true, definition: initialDefinition() });
             onCreated(id);
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to create the workflow.');
+            setError(err.response?.data?.message || t('Failed to create the workflow.'));
         } finally {
             setSaving(false);
         }
@@ -49,16 +50,16 @@ function CreateWorkflowDialog({ open, modules, defaultModule, onClose, onCreated
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle>New Workflow</DialogTitle>
+            <DialogTitle>{t('New Workflow')}</DialogTitle>
             <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
-                <TextField autoFocus size="small" label="Name" value={name} onChange={(e) => { setName(e.target.value); setError(''); }} />
+                <TextField autoFocus size="small" label={t('Name')} value={name} onChange={(e) => { setName(e.target.value); setError(''); }} />
                 <TextField
                     select
                     size="small"
-                    label="Module"
+                    label={t('Module')}
                     value={moduleName}
                     onChange={(e) => { setModuleName(e.target.value); setError(''); }}
-                    helperText="The workflow runs when records of this module are saved."
+                    helperText={t('The workflow runs when records of this module are saved.')}
                 >
                     {modules.map((module) => (
                         <MenuItem key={module.table_name} value={module.table_name}>{module.display_name}</MenuItem>
@@ -67,8 +68,8 @@ function CreateWorkflowDialog({ open, modules, defaultModule, onClose, onCreated
                 {error && <Typography color="error" variant="body2">{error}</Typography>}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose}>Cancel</Button>
-                <Button variant="contained" onClick={handleCreate} disabled={saving}>Create and design</Button>
+                <Button onClick={onClose}>{t('Cancel')}</Button>
+                <Button variant="contained" onClick={handleCreate} disabled={saving}>{t('Create and design')}</Button>
             </DialogActions>
         </Dialog>
     );
@@ -106,24 +107,24 @@ export default function WorkflowListView() {
             await saveWorkflow(workflow.id, { enabled: !workflow.enabled });
             setWorkflows((prev) => prev.map((item) => (item.id === workflow.id ? { ...item, enabled: !item.enabled } : item)));
         } catch (err) {
-            dialogs.alert({ title: "Couldn't change the workflow", message: err.response?.data?.message || 'Failed to save.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t change the workflow'), message: err.response?.data?.message || t('Failed to save.'), tone: 'error' });
         }
     };
 
     const handleDelete = async (workflow) => {
         const confirmed = await dialogs.confirm({
-            title: 'Delete workflow?',
-            message: `The workflow "${workflow.name}" will be deleted. This cannot be undone.`,
-            confirmText: 'Delete',
+            title: t('Delete workflow?'),
+            message: t('The workflow "{name}" will be deleted. This cannot be undone.', { name: workflow.name }),
+            confirmText: t('Delete'),
             tone: 'danger'
         });
         if (!confirmed) return;
         try {
             await deleteWorkflow(workflow.id);
-            dialogs.notify('Workflow deleted.');
+            dialogs.notify(t('Workflow deleted.'));
             load();
         } catch (err) {
-            dialogs.alert({ title: "Couldn't delete the workflow", message: err.response?.data?.message || 'Failed to delete.', tone: 'error' });
+            dialogs.alert({ title: t('Couldn\'t delete the workflow'), message: err.response?.data?.message || t('Failed to delete.'), tone: 'error' });
         }
     };
 
@@ -133,17 +134,17 @@ export default function WorkflowListView() {
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
                 <Box>
-                    <Typography variant="h5" fontWeight="700">Workflows</Typography>
+                    <Typography variant="h5" fontWeight="700">{t('Workflows')}</Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Automations that run when records are saved: change field values, send emails and show messages.
+                        {t('Automations that run when records are saved: change field values, send emails and show messages.')}
                     </Typography>
                 </Box>
                 <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-                    <TextField select size="small" label="Module" value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} sx={{ minWidth: 180 }}>
-                        <MenuItem value="">All modules</MenuItem>
+                    <TextField select size="small" label={t('Module')} value={moduleFilter} onChange={(e) => setModuleFilter(e.target.value)} sx={{ minWidth: 180 }}>
+                        <MenuItem value="">{t('All modules')}</MenuItem>
                         {modules.map((module) => <MenuItem key={module.table_name} value={module.table_name}>{module.display_name}</MenuItem>)}
                     </TextField>
-                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>Create Workflow</Button>
+                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>{t('Create Workflow')}</Button>
                 </Box>
             </Box>
 
@@ -151,20 +152,20 @@ export default function WorkflowListView() {
                 <Table>
                     <TableHead>
                         <TableRow sx={{ bgcolor: 'surface.subtle' }}>
-                            <TableCell><strong>Workflow</strong></TableCell>
-                            <TableCell><strong>Module</strong></TableCell>
-                            <TableCell><strong>Steps</strong></TableCell>
-                            <TableCell><strong>Waiting</strong></TableCell>
-                            <TableCell><strong>Enabled</strong></TableCell>
-                            <TableCell><strong>Last Modified</strong></TableCell>
-                            <TableCell align="right"><strong>Actions</strong></TableCell>
+                            <TableCell><strong>{t('Workflow')}</strong></TableCell>
+                            <TableCell><strong>{t('Module')}</strong></TableCell>
+                            <TableCell><strong>{t('Steps')}</strong></TableCell>
+                            <TableCell><strong>{t('Waiting')}</strong></TableCell>
+                            <TableCell><strong>{t('Enabled')}</strong></TableCell>
+                            <TableCell><strong>{t('Last Modified')}</strong></TableCell>
+                            <TableCell align="right"><strong>{t('Actions')}</strong></TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
                         {shown.length === 0 ? (
                             <TableRow>
                                 <TableCell colSpan={7} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                    {loaded ? 'No workflows yet. Click "Create Workflow" to add one.' : <CircularProgress size={24} />}
+                                    {loaded ? t('No workflows yet. Click "Create Workflow" to add one.') : <CircularProgress size={24} />}
                                 </TableCell>
                             </TableRow>
                         ) : shown.map((workflow) => (
@@ -181,10 +182,10 @@ export default function WorkflowListView() {
                                 </TableCell>
                                 <TableCell>{formatDateTime(workflow.date_modified)}</TableCell>
                                 <TableCell align="right" onClick={(e) => e.stopPropagation()}>
-                                    <IconButton color="primary" onClick={() => navigate(`/admin/workflows/${workflow.id}`)} title="Open in the designer">
+                                    <IconButton color="primary" onClick={() => navigate(`/admin/workflows/${workflow.id}`)} title={t('Open in the designer')}>
                                         <EditIcon fontSize="small" />
                                     </IconButton>
-                                    <IconButton color="error" onClick={() => handleDelete(workflow)} title="Delete workflow">
+                                    <IconButton color="error" onClick={() => handleDelete(workflow)} title={t('Delete workflow')}>
                                         <DeleteIcon fontSize="small" />
                                     </IconButton>
                                 </TableCell>

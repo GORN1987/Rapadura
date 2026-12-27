@@ -4,6 +4,7 @@ import { Box, Card, CardActionArea, IconButton, Tooltip, Typography } from '@mui
 import DeleteIcon from '@mui/icons-material/Delete';
 import { CellValue } from './RecordListRow';
 import { getFileName, isEmptyValue, isFileField } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 // Columns shown under the record name on a card; the rest stay in the record itself
 const MAX_CARD_FIELDS = 4;
@@ -19,7 +20,7 @@ export default function RecordListCard({ columns, row, nameColumns = [], recordP
     const title = nameColumns
         .map((col) => row[col.name])
         .filter((value) => !isEmptyValue(value))
-        .join(' ') || `Record #${rowId}`;
+        .join(' ') || t('Record #{rowId}', { rowId });
 
     const detailColumns = columns.filter((col) => !nameKeys.has(col.name)).slice(0, MAX_CARD_FIELDS);
 
@@ -61,8 +62,8 @@ export default function RecordListCard({ columns, row, nameColumns = [], recordP
 
             {hasDeletePermission && (
                 <Box sx={{ display: 'flex', alignItems: 'flex-start', p: 0.5, borderLeft: 1, borderColor: 'divider' }}>
-                    <Tooltip title="Delete Record">
-                        <IconButton color="error" onClick={onDelete} aria-label={`Delete ${title}`}>
+                    <Tooltip title={t('Delete Record')}>
+                        <IconButton color="error" onClick={onDelete} aria-label={t('Delete {title}', { title })}>
                             <DeleteIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>

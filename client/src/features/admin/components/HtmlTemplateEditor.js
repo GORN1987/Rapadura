@@ -22,6 +22,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import ImageResizeOverlay from './ImageResizeOverlay';
 import { emptyTableHtml, escapeHtml } from '../utils/templateFields';
 import { useDialogs } from '../../../components/ui/dialogs/DialogProvider';
+import { t } from '../../../i18n';
 
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const MAX_IMAGE_MB = 10;
@@ -29,11 +30,11 @@ const MAX_IMAGE_MB = 10;
 const imageFilesOf = (dataTransfer) => Array.from(dataTransfer?.files || []).filter((file) => file.type.startsWith('image/'));
 
 const BLOCK_FORMATS = [
-    { value: 'p', label: 'Paragraph' },
-    { value: 'h1', label: 'Heading 1' },
-    { value: 'h2', label: 'Heading 2' },
-    { value: 'h3', label: 'Heading 3' },
-    { value: 'pre', label: 'Preformatted' }
+    { value: 'p', get label() { return t('Paragraph'); } },
+    { value: 'h1', get label() { return t('Heading 1'); } },
+    { value: 'h2', get label() { return t('Heading 2'); } },
+    { value: 'h3', get label() { return t('Heading 3'); } },
+    { value: 'pre', get label() { return t('Preformatted'); } }
 ];
 
 // The editing surface looks like the rendered document (white page) in both themes
@@ -210,14 +211,14 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
     const handleLink = async () => {
         const range = savedRangeRef.current?.cloneRange() || null;
         const url = await dialogs.prompt({
-            title: 'Insert link',
-            message: 'The selected text links to this address.',
-            label: 'Link URL',
+            title: t('Insert link'),
+            message: t('The selected text links to this address.'),
+            label: t('Link URL'),
             defaultValue: 'https://',
             inputType: 'url',
-            confirmText: 'Insert Link',
+            confirmText: t('Insert Link'),
             required: true,
-            validate: (value) => (/^(https?:\/\/|mailto:|tel:|\/|#)\S+$/i.test(value.trim()) ? '' : 'Enter a full address, e.g. https://example.com.')
+            validate: (value) => (/^(https?:\/\/|mailto:|tel:|\/|#)\S+$/i.test(value.trim()) ? '' : t('Enter a full address, e.g. https://example.com.'))
         });
         if (!url) return;
         savedRangeRef.current = range;
@@ -230,11 +231,11 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
         setUploadError('');
         for (const file of files) {
             if (!IMAGE_TYPES.includes(file.type)) {
-                setUploadError(`"${file.name}" is not a PNG, JPEG, GIF or WebP image.`);
+                setUploadError(t('"{name}" is not a PNG, JPEG, GIF or WebP image.', { name: file.name }));
                 continue;
             }
             if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
-                setUploadError(`"${file.name}" is larger than ${MAX_IMAGE_MB} MB.`);
+                setUploadError(t('"{name}" is larger than {maxImageMb} MB.', { name: file.name, maxImageMb: MAX_IMAGE_MB }));
                 continue;
             }
             setUploadingCount((count) => count + 1);
@@ -245,8 +246,8 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
                 else exec('insertHTML', html);
             } catch (err) {
                 setUploadError(err.response?.status === 413
-                    ? `"${file.name}" is too large to upload.`
-                    : err.response?.data?.message || `Failed to upload "${file.name}".`);
+                    ? t('"{name}" is too large to upload.', { name: file.name })
+                    : err.response?.data?.message || t('Failed to upload "{name}".', { name: file.name }));
             } finally {
                 setUploadingCount((count) => count - 1);
             }
@@ -283,30 +284,30 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
 
     const tools = [
         [
-            { title: 'Undo', icon: <UndoIcon />, onClick: () => exec('undo') },
-            { title: 'Redo', icon: <RedoIcon />, onClick: () => exec('redo') }
+            { title: t('Undo'), icon: <UndoIcon />, onClick: () => exec('undo') },
+            { title: t('Redo'), icon: <RedoIcon />, onClick: () => exec('redo') }
         ],
         [
-            { title: 'Bold', icon: <FormatBoldIcon />, onClick: () => exec('bold') },
-            { title: 'Italic', icon: <FormatItalicIcon />, onClick: () => exec('italic') },
-            { title: 'Underline', icon: <FormatUnderlinedIcon />, onClick: () => exec('underline') },
-            { title: 'Strikethrough', icon: <StrikethroughSIcon />, onClick: () => exec('strikeThrough') },
-            { title: 'Text colour', icon: <FormatColorTextIcon />, onClick: () => colorInputRef.current?.click() }
+            { title: t('Bold'), icon: <FormatBoldIcon />, onClick: () => exec('bold') },
+            { title: t('Italic'), icon: <FormatItalicIcon />, onClick: () => exec('italic') },
+            { title: t('Underline'), icon: <FormatUnderlinedIcon />, onClick: () => exec('underline') },
+            { title: t('Strikethrough'), icon: <StrikethroughSIcon />, onClick: () => exec('strikeThrough') },
+            { title: t('Text colour'), icon: <FormatColorTextIcon />, onClick: () => colorInputRef.current?.click() }
         ],
         [
-            { title: 'Bulleted list', icon: <FormatListBulletedIcon />, onClick: () => exec('insertUnorderedList') },
-            { title: 'Numbered list', icon: <FormatListNumberedIcon />, onClick: () => exec('insertOrderedList') },
-            { title: 'Align left', icon: <FormatAlignLeftIcon />, onClick: () => exec('justifyLeft') },
-            { title: 'Align centre', icon: <FormatAlignCenterIcon />, onClick: () => exec('justifyCenter') },
-            { title: 'Align right', icon: <FormatAlignRightIcon />, onClick: () => exec('justifyRight') }
+            { title: t('Bulleted list'), icon: <FormatListBulletedIcon />, onClick: () => exec('insertUnorderedList') },
+            { title: t('Numbered list'), icon: <FormatListNumberedIcon />, onClick: () => exec('insertOrderedList') },
+            { title: t('Align left'), icon: <FormatAlignLeftIcon />, onClick: () => exec('justifyLeft') },
+            { title: t('Align centre'), icon: <FormatAlignCenterIcon />, onClick: () => exec('justifyCenter') },
+            { title: t('Align right'), icon: <FormatAlignRightIcon />, onClick: () => exec('justifyRight') }
         ],
         [
-            onUploadImage && { title: 'Insert image', icon: <ImageIcon />, onClick: () => imageInputRef.current?.click() },
-            { title: 'Insert link', icon: <InsertLinkIcon />, onClick: handleLink },
-            { title: 'Remove link', icon: <LinkOffIcon />, onClick: () => exec('unlink') },
-            { title: 'Insert table', icon: <TableChartIcon />, onClick: () => exec('insertHTML', emptyTableHtml()) },
-            { title: 'Horizontal line', icon: <HorizontalRuleIcon />, onClick: () => exec('insertHorizontalRule') },
-            { title: 'Clear formatting', icon: <FormatClearIcon />, onClick: () => exec('removeFormat') }
+            onUploadImage && { title: t('Insert image'), icon: <ImageIcon />, onClick: () => imageInputRef.current?.click() },
+            { title: t('Insert link'), icon: <InsertLinkIcon />, onClick: handleLink },
+            { title: t('Remove link'), icon: <LinkOffIcon />, onClick: () => exec('unlink') },
+            { title: t('Insert table'), icon: <TableChartIcon />, onClick: () => exec('insertHTML', emptyTableHtml()) },
+            { title: t('Horizontal line'), icon: <HorizontalRuleIcon />, onClick: () => exec('insertHorizontalRule') },
+            { title: t('Clear formatting'), icon: <FormatClearIcon />, onClick: () => exec('removeFormat') }
         ].filter(Boolean)
     ];
 
@@ -364,12 +365,12 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
                 <Box sx={{ flex: 1 }} />
                 {uploadingCount > 0 && (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mr: 1, color: 'text.secondary', fontSize: 13 }}>
-                        <CircularProgress size={14} /> Uploading image…
+                        <CircularProgress size={14} />{' '}{t('Uploading image…')}
                     </Box>
                 )}
-                <Tooltip title={sourceMode ? 'Back to the visual editor' : 'Edit the HTML source'}>
+                <Tooltip title={sourceMode ? t('Back to the visual editor') : t('Edit the HTML source')}>
                     <ToggleButton value="source" size="small" selected={sourceMode} onChange={toggleSourceMode} sx={{ textTransform: 'none', py: 0.25, gap: 0.5 }}>
-                        <CodeIcon fontSize="small" /> HTML
+                        <CodeIcon fontSize="small" />{' '}{t('HTML')}
                     </ToggleButton>
                 </Tooltip>
             </Box>
@@ -405,7 +406,7 @@ const HtmlTemplateEditor = forwardRef(function HtmlTemplateEditor({ value, onCha
                         suppressContentEditableWarning
                         role="textbox"
                         aria-multiline="true"
-                        aria-label="Template content"
+                        aria-label={t('Template content')}
                         onInput={handleInput}
                         onBlur={emitChange}
                         onClick={handleEditorClick}

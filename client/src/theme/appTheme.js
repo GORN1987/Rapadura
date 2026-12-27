@@ -1,4 +1,5 @@
 import { createTheme, responsiveFontSizes } from '@mui/material/styles';
+import { enUS, esES, ptBR } from '@mui/material/locale';
 
 /*
  * App themes. Each user picks "dark" or "light" in their profile (Preferences tab).
@@ -12,6 +13,9 @@ import { createTheme, responsiveFontSizes } from '@mui/material/styles';
 
 export const THEME_MODES = ['dark', 'light'];
 export const DEFAULT_THEME_MODE = 'dark';
+
+// Texts of the MUI components, e.g. table pagination
+const MUI_LOCALES = { en: enUS, es: esES, pt: ptBR };
 
 const PALETTES = {
     light: {
@@ -58,11 +62,11 @@ const PALETTES = {
     }
 };
 
-export const createAppTheme = (requestedMode) => {
+export const createAppTheme = (requestedMode, language) => {
     const mode = THEME_MODES.includes(requestedMode) ? requestedMode : DEFAULT_THEME_MODE;
     const palette = PALETTES[mode];
 
-    const baseTheme = createTheme({ palette: { mode, ...palette } });
+    const baseTheme = createTheme({ palette: { mode, ...palette } }, MUI_LOCALES[language] || enUS);
     const phone = baseTheme.breakpoints.down('sm');
 
     // Headings shrink on small screens

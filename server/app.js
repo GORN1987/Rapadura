@@ -4,6 +4,7 @@ const cookieParser = require('cookie-parser');
 const apiRoutes = require('./routes');
 const mcpRoutes = require('./routes/mcpRoutes');
 const uploadService = require('./services/uploadService');
+const { languageMiddleware } = require('./i18n');
 
 const app = express();
 
@@ -33,7 +34,7 @@ app.get('/', (req, res) => {
 });
 
 // --- API ---
-app.use('/api', apiRoutes);
+app.use('/api', languageMiddleware, apiRoutes);
 
 // --- MCP server for AI assistants and its OAuth sign-in (see mcp/README.md) ---
 app.use(mcpRoutes);

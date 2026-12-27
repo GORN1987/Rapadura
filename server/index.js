@@ -4,6 +4,7 @@ require('dotenv').config();
 const app = require('./app');
 const { runSystemSetup } = require('./services/systemSetup');
 const workflowScheduler = require('./services/workflowScheduler');
+const translationService = require('./services/translationService');
 
 const port = process.env.PORT || 5000;
 
@@ -15,6 +16,7 @@ runSystemSetup()
         });
         // Runs the workflow steps waiting on timers once they are due
         workflowScheduler.start();
+        translationService.startRefreshing();
     })
     .catch((err) => {
         console.error('System setup failed:', err);

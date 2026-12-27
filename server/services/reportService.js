@@ -1,6 +1,8 @@
 const { executeQuery, SQL } = require('../db');
 const teamService = require('./teamService');
+const valueListService = require('./valueListService');
 const { hasModulePermission } = require('../middlewares/authorizeModule');
+const { fieldLabel, listItemLabel, moduleLabel, t } = require('../i18n');
 
 /*
  * Report definitions (saved_reports.report_config):
@@ -74,18 +76,20 @@ const OPERATORS_BY_KIND = {
 const VALUELESS_OPERATORS = ['is_empty', 'is_not_empty', 'is_true', 'is_false'];
 
 const MEASURE_LABELS = {
-    COUNT: 'Count of',
-    COUNT_DISTINCT: 'Distinct count of',
-    SUM: 'Sum of',
-    AVG: 'Average of',
-    MIN: 'Minimum of',
-    MAX: 'Maximum of'
+    get COUNT() { return t('Count of'); },
+    get COUNT_DISTINCT() { return t('Distinct count of'); },
+    get SUM() { return t('Sum of'); },
+    get AVG() { return t('Average of'); },
+    get MIN() { return t('Minimum of'); },
+    get MAX() { return t('Maximum of'); }
 };
 
 const GROUP_UNITS = { GROUP_DAY: 'day', GROUP_MONTH: 'month', GROUP_YEAR: 'year' };
-const GROUP_LABELS = { GROUP_DAY: 'day', GROUP_MONTH: 'month', GROUP_YEAR: 'year' };
-
-const humanize = (name) => String(name).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const GROUP_LABELS = {
+    get GROUP_DAY() { return t('day'); },
+    get GROUP_MONTH() { return t('month'); },
+    get GROUP_YEAR() { return t('year'); }
+};
 
 const escapeLike = (value) => String(value).replace(/[\\%_]/g, (c) => `\\${c}`);
 
@@ -93,10 +97,12 @@ class ReportError extends Error {}
 
 const fail = (message) => { throw new ReportError(message); };
 
-const describeField = (name, kind) => ({
+// `options` are the items of a list field: records store their keys, people read their labels
+const describeField = (table, name, kind, options = null) => ({
     name,
-    label: humanize(name),
+    label: fieldLabel(table, name),
     kind,
+    ...(options && { options }),
     aggregations: [...(GROUPINGS_BY_KIND[kind] || ['GROUP']), ...MEASURES_BY_KIND[kind]],
     operators: OPERATORS_BY_KIND[kind]
 });
@@ -108,11 +114,11 @@ class ReportService {
      */
     async getReportableFields(tableNames) {
         const tables = [...new Set(tableNames)].filter(validateIdentifier);
-        const result = Object.fromEntries(tables.map((table) => [table, [describeField('id', 'id')]]));
+        const result = Object.fromEntries(tables.map((table) => [table, [describeField(table, 'id', 'id')]]));
         if (!tables.length) return result;
 
         const registered = await executeQuery(
-            `SELECT module_table_name AS tableName, field_name AS name, field_type AS type
+            `SELECT module_table_name AS tableName, field_name AS name, field_type AS type, list_id AS listId
              FROM registry_module_fields
              WHERE module_table_name IN (?) AND field_type <> 'PASSWORD'
              ORDER BY id ASC`,
@@ -126,17 +132,22 @@ class ReportService {
         const physicalSet = new Set(physical.map((col) => `${col.tableName}.${String(col.name).toLowerCase()}`));
         const exists = (table, name) => physicalSet.has(`${table}.${String(name).toLowerCase()}`);
 
+        const lists = await valueListService.getItems(registered.filter((field) => field.type === 'LIST').map((field) => field.listId));
+        const optionsOf = (field) => (field.type === 'LIST'
+            ? (lists.get(field.listId) || []).map(({ key, label }) => ({ value: key, label: listItemLabel(field.listId, key, label) }))
+            : null);
+
         registered.forEach((field) => {
             if (!validateIdentifier(field.name) || !exists(field.tableName, field.name)) return;
             if (field.name.toLowerCase() === 'id') return;
             const kind = KIND_BY_TYPE[String(field.type).toUpperCase()] || 'text';
-            result[field.tableName].push(describeField(field.name, kind));
+            result[field.tableName].push(describeField(field.tableName, field.name, kind, optionsOf(field)));
         });
 
         tables.forEach((table) => {
             ['date_entered', 'date_modified'].forEach((name) => {
                 const taken = result[table].some((field) => field.name.toLowerCase() === name);
-                if (!taken && exists(table, name)) result[table].push(describeField(name, 'date'));
+                if (!taken && exists(table, name)) result[table].push(describeField(table, name, 'date'));
             });
         });
 
@@ -149,14 +160,14 @@ class ReportService {
      * subpanel convention: "primary" when the module is the relationship's primary table.
      */
     async getReportSchema(tableName, user) {
-        if (!validateIdentifier(tableName)) fail('Invalid module name.');
+        if (!validateIdentifier(tableName)) fail(t('Invalid module name.'));
         if (!hasModulePermission(user, tableName, 'read')) {
-            fail(`You lack 'read' permission for the '${tableName}' module.`);
+            fail(t('You lack \'read\' permission for the \'{tableName}\' module.', { tableName }));
         }
 
         const modules = await executeQuery('SELECT table_name, display_name FROM registry_modules');
-        const displayNames = new Map(modules.map((row) => [row.table_name, row.display_name]));
-        if (!displayNames.has(tableName)) fail(`Module "${tableName}" does not exist.`);
+        const displayNames = new Map(modules.map((row) => [row.table_name, moduleLabel(row.table_name, row.display_name)]));
+        if (!displayNames.has(tableName)) fail(t('Module "{tableName}" does not exist.', { tableName }));
 
         const rels = await executeQuery(
             'SELECT * FROM registry_relationships WHERE primary_table = ? OR related_table = ? ORDER BY id ASC',
@@ -199,13 +210,13 @@ class ReportService {
         let description;
         if (!isFk) {
             cardinality = 'many';
-            description = 'Many-to-many';
+            description = t('Many to Many');
         } else if (side === 'related') {
             cardinality = 'one';
-            description = `Linked through the "${humanize(rel.fk_field)}" field`;
+            description = t('Linked through the "{fk_field}" field', { fk_field: fieldLabel(rel.related_table, rel.fk_field) });
         } else {
             cardinality = rel.rel_type === 'one_to_one' ? 'one' : 'many';
-            description = `${targetName} records whose "${humanize(rel.fk_field)}" points here`;
+            description = t('{targetName} records whose "{fk_field}" points here', { targetName, fk_field: fieldLabel(rel.related_table, rel.fk_field) });
         }
 
         return {
@@ -253,13 +264,13 @@ class ReportService {
 
     normalizeConfig(rawConfig) {
         const config = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : (rawConfig || {});
-        const type = REPORT_TYPES.includes(config.type) ? config.type : fail('Report type must be "list" or "aggregate".');
+        const type = REPORT_TYPES.includes(config.type) ? config.type : fail(t('Report type must be "list" or "aggregate".'));
         const columns = Array.isArray(config.columns) ? config.columns : [];
         const filters = this.normalizeFilterNode(config.filters, 0);
 
-        if (!columns.length) fail('Select at least one column.');
-        if (columns.length > MAX_COLUMNS) fail(`A report can have at most ${MAX_COLUMNS} columns.`);
-        if (this.countConditions(filters) > MAX_FILTERS) fail(`A report can have at most ${MAX_FILTERS} filters.`);
+        if (!columns.length) fail(t('Select at least one column.'));
+        if (columns.length > MAX_COLUMNS) fail(t('A report can have at most {maxColumns} columns.', { maxColumns: MAX_COLUMNS }));
+        if (this.countConditions(filters) > MAX_FILTERS) fail(t('A report can have at most {maxFilters} filters.', { maxFilters: MAX_FILTERS }));
 
         return {
             type,
@@ -286,11 +297,11 @@ class ReportService {
                 value: node?.value ?? ''
             };
         }
-        if (depth > MAX_FILTER_DEPTH) fail(`Filter groups can be nested at most ${MAX_FILTER_DEPTH} levels deep.`);
+        if (depth > MAX_FILTER_DEPTH) fail(t('Filter groups can be nested at most {maxFilterDepth} levels deep.', { maxFilterDepth: MAX_FILTER_DEPTH }));
 
         const children = Array.isArray(node) ? node : (Array.isArray(node?.children) ? node.children : []);
         const logic = String(node?.logic || 'AND').toUpperCase();
-        if (!FILTER_LOGICS.includes(logic)) fail(`Filter groups combine with AND or OR, not "${logic}".`);
+        if (!FILTER_LOGICS.includes(logic)) fail(t('Filter groups combine with AND or OR, not "{logic}".', { logic }));
         return {
             type: 'group',
             logic,
@@ -315,10 +326,10 @@ class ReportService {
 
         const resolve = (source, fieldName, context) => {
             const link = source === BASE_SOURCE ? null : linksByKey.get(source);
-            if (source !== BASE_SOURCE && !link) fail(`${context}: the relationship "${source}" is not available.`);
+            if (source !== BASE_SOURCE && !link) fail(t('{context}: the relationship "{source}" is not available.', { context, source }));
             const fields = link ? link.fields : schema.module.fields;
             const field = fields.find((f) => f.name.toLowerCase() === fieldName.toLowerCase());
-            if (!field) fail(`${context}: the field "${fieldName}" is not available.`);
+            if (!field) fail(t('{context}: the field "{fieldName}" is not available.', { context, fieldName }));
             return { link, field };
         };
 
@@ -335,7 +346,7 @@ class ReportService {
         const resultColumns = [];
 
         config.columns.forEach((column, index) => {
-            const { link, field } = resolve(column.source, column.field, `Column ${index + 1}`);
+            const { link, field } = resolve(column.source, column.field, t('Column {index}', { index: index + 1 }));
             const expr = `${quote(aliasFor(link))}.${quote(field.name)}`;
             const key = `c${index}`;
             const baseLabel = link ? `${link.label} › ${field.label}` : field.label;
@@ -345,7 +356,7 @@ class ReportService {
 
             if (config.type === 'aggregate') {
                 const op = column.aggregate;
-                if (!field.aggregations.includes(op)) fail(`"${op}" is not available for ${baseLabel}.`);
+                if (!field.aggregations.includes(op)) fail(t('"{op}" is not available for {baseLabel}.', { op, baseLabel }));
 
                 if (op.startsWith('GROUP')) {
                     role = 'group';
@@ -371,12 +382,13 @@ class ReportService {
                 kind: field.kind,
                 source: column.source,
                 field: field.name,
+                ...(field.options && role !== 'measure' && { options: field.options }),
                 ...(config.type === 'aggregate' ? { aggregate: column.aggregate } : {})
             });
         });
 
         if (config.type === 'aggregate' && !resultColumns.some((col) => col.role === 'measure')) {
-            fail('An aggregate report needs at least one column with an operation such as Count or Sum.');
+            fail(t('An aggregate report needs at least one column with an operation such as Count or Sum.'));
         }
 
         // JOIN clauses (team visibility of the joined records goes in the ON clause)
@@ -440,13 +452,13 @@ class ReportService {
             }
 
             ctx.counters.condition += 1;
-            const context = `Filter ${ctx.counters.condition}`;
+            const context = t('Filter {condition}', { condition: ctx.counters.condition });
             const { link, field } = ctx.resolve(node.source, node.field, context);
             if (!field.operators.includes(node.operator)) {
-                fail(`${context}: "${node.operator}" is not available for ${field.label}.`);
+                fail(t('{context}: "{operator}" is not available for {label}.', { context, operator: node.operator, label: field.label }));
             }
             if (!VALUELESS_OPERATORS.includes(node.operator) && String(node.value).trim() === '') {
-                fail(`${context}: a value is required for ${field.label}.`);
+                fail(t('{context}: a value is required for {label}.', { context, label: field.label }));
             }
 
             const alias = ctx.aliasFor(link);
@@ -514,7 +526,7 @@ class ReportService {
             case 'is_not_empty': return { sql: isText ? `(${expr} IS NOT NULL AND ${expr} <> '')` : `${expr} IS NOT NULL`, params: [] };
             case 'is_true': return { sql: `${expr} = 1`, params: [] };
             case 'is_false': return { sql: `(${expr} = 0 OR ${expr} IS NULL)`, params: [] };
-            default: return fail(`Unsupported filter operator "${operator}".`);
+            default: return fail(t('Unsupported filter operator "{operator}".', { operator }));
         }
     }
 

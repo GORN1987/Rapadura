@@ -14,30 +14,31 @@ import {
 } from '../utils/reportDefinition';
 import api from '../../../api';
 import useIsMobile from '../../../hooks/useIsMobile';
+import { t } from '../../../i18n';
 
-const STEPS = ['Module & type', 'Columns', 'Filters'];
+const getSteps = () => [t('Module & type'), t('Columns'), t('Filters')];
 
 const errorMessage = (err, fallback) => err?.response?.data?.message || fallback;
 
 // Returns the reason a step is incomplete, or null when it is valid
 const validateStep = (step, definition, sources) => {
     if (step === 0) {
-        if (!definition.name.trim()) return 'Enter a report name.';
-        if (!definition.module) return 'Select a module.';
+        if (!definition.name.trim()) return t('Enter a report name.');
+        if (!definition.module) return t('Select a module.');
         return null;
     }
     if (step === 1) {
-        if (!definition.columns.length) return 'Add at least one column.';
+        if (!definition.columns.length) return t('Add at least one column.');
         if (definition.columns.some((col) => !findField(sources, col.source, col.field).field)) {
-            return 'Some columns are no longer available: remove them to continue.';
+            return t('Some columns are no longer available: remove them to continue.');
         }
         if (definition.type === 'aggregate' && !definition.columns.some((col) => !isGrouping(col.aggregate))) {
-            return 'Add at least one column with a calculation (Count, Sum, ...).';
+            return t('Add at least one column with a calculation (Count, Sum, ...).');
         }
         return null;
     }
     if (collectConditions(definition.filters).some((f) => !findField(sources, f.source, f.field).field)) {
-        return 'Some filters are no longer available: remove them to save.';
+        return t('Some filters are no longer available: remove them to save.');
     }
     return null;
 };
@@ -54,6 +55,7 @@ const toPayload = (definition) => ({
 });
 
 export default function ReportWizard({ report, modules, onCancel, onSaved }) {
+    const steps = getSteps();
     const isMobile = useIsMobile();
     const isEdit = Boolean(report);
     const [definition, setDefinition] = useState(() => (
@@ -83,7 +85,7 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
             .catch((err) => {
                 if (!cancelled) {
                     setSchema(null);
-                    setSchemaError(errorMessage(err, 'Failed to load the fields of this module.'));
+                    setSchemaError(errorMessage(err, t('Failed to load the fields of this module.')));
                 }
             })
             .finally(() => { if (!cancelled) setSchemaLoading(false); });
@@ -129,7 +131,7 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
             const res = await api.post('/reports/preview', toPayload(definition));
             setPreview({ columns: res.data.columns || [], rows: res.data.rows || [] });
         } catch (err) {
-            setPreview({ error: errorMessage(err, 'Failed to run the preview.') });
+            setPreview({ error: errorMessage(err, t('Failed to run the preview.')) });
         } finally {
             setPreviewLoading(false);
         }
@@ -146,7 +148,7 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
             }
             onSaved();
         } catch (err) {
-            setSaveError(errorMessage(err, 'Failed to save the report.'));
+            setSaveError(errorMessage(err, t('Failed to save the report.')));
         } finally {
             setSaving(false);
         }
@@ -186,22 +188,22 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
         );
     };
 
-    const isLastStep = activeStep === STEPS.length - 1;
+    const isLastStep = activeStep === steps.length - 1;
 
     return (
         <Box sx={{ p: { xs: 0, sm: 3 } }}>
             <Button startIcon={<ArrowBackIcon />} onClick={onCancel} sx={{ mb: 2 }}>
-                Back to Reports List
+                {t('Back to Reports List')}
             </Button>
 
             <Paper sx={{ p: { xs: 2, sm: 3 } }}>
                 <Typography variant="h6" fontWeight="700" sx={{ mb: 3 }}>
-                    {isEdit ? 'Edit Report' : 'Create New Report'}
+                    {isEdit ? t('Edit Report') : t('Create New Report')}
                 </Typography>
 
                 {/* Labels go under the step numbers on phones so all steps fit across */}
                 <Stepper nonLinear alternativeLabel={isMobile} activeStep={activeStep} sx={{ mb: 4 }}>
-                    {STEPS.map((label, index) => (
+                    {steps.map((label, index) => (
                         <Step key={label} completed={index < activeStep && !validateStep(index, definition, sources)}>
                             <StepButton onClick={() => setActiveStep(index)} disabled={!canOpenStep(index)}>
                                 {label}
@@ -218,7 +220,7 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
                     <Box sx={{ mt: 4 }}>
                         <Divider sx={{ mb: 2 }} />
                         <Typography variant="subtitle1" fontWeight={600} sx={{ mb: 2 }}>
-                            Preview {preview.rows ? `(first ${preview.rows.length} rows)` : ''}
+                            {preview.rows ? t('Preview (first {count} rows)', { count: preview.rows.length }) : t('Preview')}
                         </Typography>
                         {preview.error ? (
                             <Alert severity="error">{preview.error}</Alert>
@@ -234,14 +236,14 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
                 {saveError && <Alert severity="error" sx={{ mt: 3 }}>{saveError}</Alert>}
 
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: { xs: 1, sm: 2 }, flexWrap: 'wrap', mt: 4 }}>
-                    <Button variant="outlined" onClick={onCancel}>Cancel</Button>
+                    <Button variant="outlined" onClick={onCancel}>{t('Cancel')}</Button>
                     <Box sx={{ flex: { xs: '1 1 100%', sm: 1 }, order: { xs: -1, sm: 0 } }}>
                         {stepError && (activeStep > 0 || definition.name || definition.module) && (
                             <Typography variant="body2" color="text.secondary">{stepError}</Typography>
                         )}
                     </Box>
                     {activeStep > 0 && (
-                        <Button onClick={() => setActiveStep((step) => step - 1)}>Back</Button>
+                        <Button onClick={() => setActiveStep((step) => step - 1)}>{t('Back')}</Button>
                     )}
                     {isLastStep ? (
                         <>
@@ -251,15 +253,15 @@ export default function ReportWizard({ report, modules, onCancel, onSaved }) {
                                 onClick={handlePreview}
                                 disabled={!canContinue || previewLoading}
                             >
-                                Preview
+                                {t('Preview')}
                             </Button>
                             <Button variant="contained" onClick={handleSave} disabled={!canContinue || saving}>
-                                {isEdit ? 'Update Report' : 'Save Report'}
+                                {isEdit ? t('Update Report') : t('Save Report')}
                             </Button>
                         </>
                     ) : (
                         <Button variant="contained" onClick={() => setActiveStep((step) => step + 1)} disabled={!canContinue}>
-                            Next
+                            {t('Next')}
                         </Button>
                     )}
                 </Box>

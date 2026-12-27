@@ -1,6 +1,7 @@
 const { executeQuery } = require('../db');
 const { SYSTEM_FIELDS } = require('./systemFields');
 const registry = require('../moduleLogic/registry');
+const { t } = require('../i18n');
 
 /*
  * Runs the custom module logic of server/moduleLogic (see registry.js for how logic is written) and
@@ -88,7 +89,7 @@ class ModuleLogicService {
 
     // Logic owned by a module, for its Module Logic panel
     async listForModule(moduleTable) {
-        if (!IDENTIFIER.test(moduleTable || '')) fail('Invalid module.');
+        if (!IDENTIFIER.test(moduleTable || '')) fail(t('Invalid module.'));
         const result = [];
         for (const definition of registry.getModuleLogic(moduleTable)) {
             const { enabled, config, fields } = await this.resolve(definition);
@@ -100,7 +101,7 @@ class ModuleLogicService {
     // body: { enabled, config: { <setting key>: value } }
     async save(moduleTable, key, { enabled, config = {} } = {}) {
         const definition = registry.getLogic(moduleTable, key);
-        if (!definition) fail('Module logic not found.', 404);
+        if (!definition) fail(t('Module logic not found.'), 404);
 
         const fields = definition.settings ? await definition.settings() : [];
         const clean = {};

@@ -1,6 +1,7 @@
 const relationshipService = require('../services/relationshipService');
 const teamService = require('../services/teamService');
 const { hasModulePermission } = require('../middlewares/authorizeModule');
+const { t } = require('../i18n');
 
 // Validation errors thrown by the service have no MySQL error code: report them as 400s
 const sendError = (res, error, context) => {
@@ -21,7 +22,7 @@ class RelationshipController {
             );
             return res.json({ success: true, relationships, moduleColumns });
         } catch (error) {
-            return sendError(res, error, 'Failed listing relationships');
+            return sendError(res, error, t('Failed listing relationships'));
         }
     }
 
@@ -32,7 +33,7 @@ class RelationshipController {
             const id = await relationshipService.createRelationship({ type, primaryTable, relatedTable, fieldName });
             return res.status(201).json({ success: true, id });
         } catch (error) {
-            return sendError(res, error, 'Failed creating relationship');
+            return sendError(res, error, t('Failed creating relationship'));
         }
     }
 
@@ -42,7 +43,7 @@ class RelationshipController {
             await relationshipService.updateSubpanels(Number(req.params.id), req.body?.subpanels || {});
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed updating relationship subpanels');
+            return sendError(res, error, t('Failed updating relationship subpanels'));
         }
     }
 
@@ -52,7 +53,7 @@ class RelationshipController {
             await relationshipService.deleteRelationship(Number(req.params.id));
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed deleting relationship');
+            return sendError(res, error, t('Failed deleting relationship'));
         }
     }
 
@@ -63,7 +64,7 @@ class RelationshipController {
             const relatedTables = [...new Set(subpanels.map((panel) => panel.targetTable))];
             return res.json({ success: true, relatedTables, subpanels });
         } catch (error) {
-            return sendError(res, error, `Failed resolving relationships for ${req.params.tableName}`);
+            return sendError(res, error, t('Failed resolving relationships for {tableName}', { tableName: req.params.tableName }));
         }
     }
 
@@ -77,7 +78,7 @@ class RelationshipController {
         if (!hasModulePermission(req.user, targetTable, targetAction)) {
             res.status(403).json({
                 success: false,
-                message: `Forbidden: You lack '${targetAction}' permission for the '${targetTable}' module.`
+                message: t('Forbidden: You lack \'{targetAction}\' permission for the \'{targetTable}\' module.', { targetAction, targetTable })
             });
             return null;
         }
@@ -87,7 +88,7 @@ class RelationshipController {
         const accessible = await teamService.canAccessRecord(tableName, Number(req.params.id), req.user)
             && (targetId === undefined || await teamService.canAccessRecord(targetTable, Number(targetId), req.user));
         if (!accessible) {
-            res.status(404).json({ success: false, message: 'Record not found or not accessible to your teams.' });
+            res.status(404).json({ success: false, message: t('Record not found or not accessible to your teams.') });
             return null;
         }
         return rel;
@@ -101,7 +102,7 @@ class RelationshipController {
             const { columns, rows } = await relationshipService.getLinkedRecords(rel, req.params.side, req.params.id, req.user);
             return res.json({ success: true, columns, rows });
         } catch (error) {
-            return sendError(res, error, 'Failed loading linked records');
+            return sendError(res, error, t('Failed loading linked records'));
         }
     }
 
@@ -113,7 +114,7 @@ class RelationshipController {
             await relationshipService.linkRecords(rel, req.params.side, req.params.id, req.body?.targetId, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed linking records');
+            return sendError(res, error, t('Failed linking records'));
         }
     }
 
@@ -125,7 +126,7 @@ class RelationshipController {
             await relationshipService.unlinkRecords(rel, req.params.side, req.params.id, req.params.targetId, req.user);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed removing record link');
+            return sendError(res, error, t('Failed removing record link'));
         }
     }
 }

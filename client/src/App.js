@@ -4,6 +4,7 @@ import { Box, CircularProgress } from '@mui/material';
 import Login from './features/auth/views/Login';
 import DashboardRoot from './features/dashboard/views/DashboardRoot';
 import api from './api';
+import { readCachedLanguage, useLanguage } from './i18n/LanguageProvider';
 import { useThemeMode } from './theme/ThemeModeProvider';
 import { CurrentUserContext } from './features/auth/CurrentUserContext';
 
@@ -12,6 +13,21 @@ function App() {
     const [user, setUser] = useState(null);
     const [checkingSession, setCheckingSession] = useState(true);
     const { applyMode } = useThemeMode();
+    const { loadLanguage, version } = useLanguage();
+    // Whose texts are loaded: the captions of the modules are only served to signed-in users
+    const session = checkingSession ? null : (user ? `user-${user.id}` : 'guest');
+    const [loadedSession, setLoadedSession] = useState(null);
+    const userLanguage = user ? (user.language || '') : null;
+
+    // Loads the texts in the user's language before showing their screens
+    useEffect(() => {
+        if (!session) return undefined;
+        let current = true;
+        loadLanguage(userLanguage ?? readCachedLanguage())
+            .catch((err) => console.error('Could not load the language of the app:', err))
+            .finally(() => { if (current) setLoadedSession(session); });
+        return () => { current = false; };
+    }, [session, userLanguage, loadLanguage]);
 
     // Each user's saved theme (dark / light) is applied as soon as their session is known
     useEffect(() => {
@@ -80,8 +96,8 @@ function App() {
         }
     };
 
-    // Fullscreen loader while validating current session
-    if (checkingSession) {
+    // Fullscreen loader while validating the current session and loading its texts
+    if (checkingSession || loadedSession !== session) {
         return (
             <Box sx={{ display: 'flex', minHeight: '100vh', alignItems: 'center', justifyContent: 'center', bgcolor: 'background.default' }}>
                 <CircularProgress />
@@ -92,10 +108,11 @@ function App() {
     // Dynamic Redirection Rule
     return user ? (
         <CurrentUserContext.Provider value={user}>
-            <DashboardRoot user={user} onLogout={handleLogout} />
+            {/* A new version of the texts starts the screens again, so nothing stays in the old language */}
+            <DashboardRoot key={version} user={user} onLogout={handleLogout} />
         </CurrentUserContext.Provider>
     ) : (
-        <Login onLoginSuccess={handleLoginSuccess} />
+        <Login key={version} onLoginSuccess={handleLoginSuccess} />
     );
 }
 

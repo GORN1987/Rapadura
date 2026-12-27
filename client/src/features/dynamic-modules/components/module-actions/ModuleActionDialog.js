@@ -11,6 +11,7 @@ import ConfigFieldInput from '../../../../components/ui/forms/ConfigFieldInput';
 import RelationshipField from '../record-form/RelationshipField';
 import useOpenRelatedRecord from '../../hooks/useOpenRelatedRecord';
 import { previewModuleAction, runModuleAction } from '../../api/moduleActionsApi';
+import { t } from '../../../../i18n';
 
 const RESULT_ICONS = {
     success: <CheckCircleIcon color="success" fontSize="small" />,
@@ -20,10 +21,10 @@ const RESULT_ICONS = {
 
 // How the review step labels each section (server preview `status`)
 const SECTION_STATUS = {
-    create: { label: 'Create', color: 'success' },
-    link: { label: 'Link', color: 'info' },
-    update: { label: 'Update', color: 'primary' },
-    skip: { label: 'Skip', color: 'default' }
+    create: { get label() { return t('Create'); }, color: 'success' },
+    link: { get label() { return t('Link'); }, color: 'info' },
+    update: { get label() { return t('Update'); }, color: 'primary' },
+    skip: { get label() { return t('Skip'); }, color: 'default' }
 };
 
 const isEmpty = (value) => value === undefined || value === null || String(value).trim() === ''
@@ -144,7 +145,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
                 setReview(await previewModuleAction(tableName, action.key, submittedValues(), recordId));
                 setActiveStep(next);
             } catch (err) {
-                setError(errorMessage(err, 'The review could not be prepared.'));
+                setError(errorMessage(err, t('The review could not be prepared.')));
             } finally {
                 setBusy(false);
             }
@@ -166,7 +167,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
             setOutcome(result);
             onCompleted?.(result);
         } catch (err) {
-            setError(errorMessage(err, 'The action failed.'));
+            setError(errorMessage(err, t('The action failed.')));
         } finally {
             setBusy(false);
         }
@@ -199,7 +200,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
     const hasErrors = outcome?.results?.some((result) => result.status === 'error');
     const step = steps[activeStep];
     const description = isReviewStep
-        ? 'Check what will be saved. Nothing has been changed yet: go back to adjust any step.'
+        ? t('Check what will be saved. Nothing has been changed yet: go back to adjust any step.')
         : (isWizard ? step?.description : action?.description);
 
     return (
@@ -211,7 +212,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
                         {steps.map((item) => (
                             <Step key={item.key}><StepLabel>{item.title}</StepLabel></Step>
                         ))}
-                        {hasReview && <Step key="__review"><StepLabel>Review</StepLabel></Step>}
+                        {hasReview && <Step key="__review"><StepLabel>{t('Review')}</StepLabel></Step>}
                     </Stepper>
                 )}
 
@@ -234,7 +235,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
                                                 onClick={() => handleOpenRecord(result.record)}
                                                 sx={{ textTransform: 'none' }}
                                             >
-                                                Open
+                                                {t('Open')}
                                             </Button>
                                         ) : null}
                                     >
@@ -296,13 +297,13 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
             <DialogActions>
                 {outcome ? (
                     <>
-                        {!recordId && <Button onClick={reset}>Run Again</Button>}
-                        <Button variant="contained" onClick={() => onClose(outcome)}>Done</Button>
+                        {!recordId && <Button onClick={reset}>{t('Run Again')}</Button>}
+                        <Button variant="contained" onClick={() => onClose(outcome)}>{t('Done')}</Button>
                     </>
                 ) : (
                     <>
-                        <Button onClick={handleClose} disabled={busy}>Cancel</Button>
-                        {isWizard && activeStep > 0 && <Button onClick={handleBack} disabled={busy}>Back</Button>}
+                        <Button onClick={handleClose} disabled={busy}>{t('Cancel')}</Button>
+                        {isWizard && activeStep > 0 && <Button onClick={handleBack} disabled={busy}>{t('Back')}</Button>}
                         {activeStep < lastIndex ? (
                             <Button
                                 variant="contained"
@@ -310,7 +311,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
                                 disabled={busy || missingRequired}
                                 startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
                             >
-                                {activeStep + 1 === reviewIndex ? 'Review' : 'Next'}
+                                {activeStep + 1 === reviewIndex ? t('Review') : t('Next')}
                             </Button>
                         ) : (
                             <Button
@@ -319,7 +320,7 @@ export default function ModuleActionDialog({ open, tableName, action, recordId =
                                 disabled={busy || missingRequired}
                                 startIcon={busy ? <CircularProgress size={16} color="inherit" /> : null}
                             >
-                                {action?.submitLabel || 'Run'}
+                                {action?.submitLabel || t('Run')}
                             </Button>
                         )}
                     </>

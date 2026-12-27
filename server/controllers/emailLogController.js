@@ -1,5 +1,6 @@
 const emailLogService = require('../services/emailLogService');
 const emailDiagnosticsService = require('../services/emailDiagnosticsService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof emailLogService.EmailLogError) {
@@ -16,7 +17,7 @@ class EmailLogController {
             const result = await emailLogService.list(req.query);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the email log');
+            return sendError(res, error, t('Failed to load the email log'));
         }
     }
 
@@ -26,7 +27,7 @@ class EmailLogController {
             const summary = await emailLogService.summary(req.query.days);
             return res.json({ success: true, ...summary });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the email log summary');
+            return sendError(res, error, t('Failed to load the email log summary'));
         }
     }
 
@@ -36,7 +37,7 @@ class EmailLogController {
             const checks = await emailDiagnosticsService.run({ live: ['1', 'true'].includes(String(req.query.live)) });
             return res.json({ success: true, checks });
         } catch (error) {
-            return sendError(res, error, 'Failed to run the email diagnostics');
+            return sendError(res, error, t('Failed to run the email diagnostics'));
         }
     }
 
@@ -45,7 +46,7 @@ class EmailLogController {
             const settings = await emailLogService.getSettings();
             return res.json({ success: true, settings });
         } catch (error) {
-            return sendError(res, error, 'Failed to load the log settings');
+            return sendError(res, error, t('Failed to load the log settings'));
         }
     }
 
@@ -55,7 +56,7 @@ class EmailLogController {
             await emailLogService.saveSettings(req.body);
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to save the log settings');
+            return sendError(res, error, t('Failed to save the log settings'));
         }
     }
 
@@ -64,7 +65,7 @@ class EmailLogController {
             await emailLogService.clear();
             return res.json({ success: true });
         } catch (error) {
-            return sendError(res, error, 'Failed to clear the email log');
+            return sendError(res, error, t('Failed to clear the email log'));
         }
     }
 }

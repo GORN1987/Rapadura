@@ -1,4 +1,5 @@
 import { searchModuleRecords } from '../api/moduleRecordsApi';
+import { t } from '../../../i18n';
 
 // Columns that name a record, best first; email is only a last resort
 const NAME_COLUMNS = ['name', 'display_name', 'full_name', 'subject', 'title', 'first_name', 'last_name', 'user_name', 'username'];
@@ -28,7 +29,7 @@ export const getRecordLabel = (record) => {
     if (!record) return '';
     const keys = Object.keys(record).filter((key) => record[key] !== null && record[key] !== undefined && String(record[key]).trim() !== '');
     const labelKey = pickBest(keys);
-    if (!labelKey) return `Record #${record.id}`;
+    if (!labelKey) return t('Record #{id}', { id: record.id });
 
     // People: "First Last" rather than just one half of the name
     if (PERSON_NAME_COLUMNS.includes(labelKey.toLowerCase())) {

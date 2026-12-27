@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Box, TableCell, TableRow, Tooltip } from '@mui/material';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import { t } from '../../../../i18n';
 
 const HEADER_SX = { fontWeight: 700, bgcolor: 'surface.subtle' };
 const DROP_EDGE = (theme) => `inset 3px 0 0 ${theme.palette.primary.main}`;
@@ -43,8 +44,8 @@ export default function ColumnHeaderRow({ columns, onMoveColumn }) {
     if (!columns.length) {
         return (
             <TableRow>
-                <TableCell sx={HEADER_SX}>No Columns Defined</TableCell>
-                <TableCell align="right" sx={HEADER_SX}>Actions</TableCell>
+                <TableCell sx={HEADER_SX}>{t('No Columns Defined')}</TableCell>
+                <TableCell align="right" sx={HEADER_SX}>{t('Actions')}</TableCell>
             </TableRow>
         );
     }
@@ -75,7 +76,7 @@ export default function ColumnHeaderRow({ columns, onMoveColumn }) {
                             '&:hover .drag-handle': { opacity: 1 }
                         }}
                     >
-                        <Tooltip title="Drag to reorder" placement="top" enterDelay={600}>
+                        <Tooltip title={t('Drag to reorder')} placement="top" enterDelay={600}>
                             <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
                                 <DragIndicatorIcon className="drag-handle" sx={{ fontSize: 16, color: 'text.disabled', ml: -0.75 }} />
                                 {col.label}
@@ -84,7 +85,7 @@ export default function ColumnHeaderRow({ columns, onMoveColumn }) {
                     </TableCell>
                 );
             })}
-            <TableCell align="right" sx={HEADER_SX}>Actions</TableCell>
+            <TableCell align="right" sx={HEADER_SX}>{t('Actions')}</TableCell>
         </TableRow>
     );
 }

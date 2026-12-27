@@ -1,4 +1,5 @@
 const moduleActionService = require('../services/moduleActionService');
+const { t } = require('../i18n');
 
 const sendError = (res, error, context) => {
     if (error instanceof moduleActionService.ModuleActionError) {
@@ -15,7 +16,7 @@ class ModuleActionController {
             const actions = await moduleActionService.listForModule(req.params.tableName, req.user, { recordId: req.query.recordId });
             return res.json({ success: true, actions });
         } catch (error) {
-            return sendError(res, error, 'Failed to load module actions');
+            return sendError(res, error, t('Failed to load module actions'));
         }
     }
 
@@ -28,7 +29,7 @@ class ModuleActionController {
             }, req.user);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'The review failed');
+            return sendError(res, error, t('The review failed'));
         }
     }
 
@@ -41,7 +42,7 @@ class ModuleActionController {
             }, req.user);
             return res.json({ success: true, ...result });
         } catch (error) {
-            return sendError(res, error, 'The action failed');
+            return sendError(res, error, t('The action failed'));
         }
     }
 }

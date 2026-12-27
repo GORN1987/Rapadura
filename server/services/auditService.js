@@ -1,4 +1,5 @@
 const { executeQuery } = require('../db');
+const { t } = require('../i18n');
 
 /*
  * Field audit trail for module records.
@@ -114,7 +115,7 @@ class AuditService {
             oldValue: row.old_value,
             newValue: row.new_value,
             changedAt: row.changed_at,
-            changedBy: row.changed_by ? { id: row.changed_by, name: row.changed_by_name || `User #${row.changed_by}` } : null
+            changedBy: row.changed_by ? { id: row.changed_by, name: row.changed_by_name || t('User #{changed_by}', { changed_by: row.changed_by }) } : null
         }));
     }
 

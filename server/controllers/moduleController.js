@@ -6,6 +6,7 @@ const listPreferenceService = require('../services/listPreferenceService');
 const uploadService = require('../services/uploadService');
 const workflowService = require('../services/workflowService');
 const { executeQuery } = require('../db');
+const { fieldLabel, getLanguage, listItemLabel, moduleLabel, t } = require('../i18n');
 
 // Only admins may grant or revoke admin rights, even when they can edit user records
 const stripAdminOnlyFields = (req) => {
@@ -18,11 +19,11 @@ const stripAdminOnlyFields = (req) => {
 const ensureRecordAccess = async (req, res) => {
     const { tableName, id } = req.params;
     if (!sanitizeIdentifier(tableName) || !Number.isInteger(Number(id))) {
-        res.status(400).json({ success: false, message: 'Invalid record reference.' });
+        res.status(400).json({ success: false, message: t('Invalid record reference.') });
         return false;
     }
     if (!(await teamService.canAccessRecord(tableName, Number(id), req.user))) {
-        res.status(404).json({ success: false, message: 'Record not found or not accessible to your teams.' });
+        res.status(404).json({ success: false, message: t('Record not found or not accessible to your teams.') });
         return false;
     }
     return true;
@@ -91,19 +92,20 @@ class ModuleController {
      * Maps essential UI key aliases (field, accessorKey, headerName, etc.) to columns
      * preventing fallback captions like "col 1", "col 2".
      */
-    static formatColumnsForUI(columns) {
+    static formatColumnsForUI(columns, tableName) {
         const normalized = ModuleController.normalizeColumnFlags(columns);
 
         return normalized.map(col => {
             const rawName = col.name || col.field || col.Field || col.column_name || '';
 
-            // Format human-readable title (e.g. "test_date" -> "Test Date")
-            const humanizedLabel = col.displayName || col.label || (
-                rawName ? rawName.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Unnamed Column'
-            );
+            // Caption in the user's language (without a translation, "test_date" -> "Test Date")
+            const humanizedLabel = rawName ? fieldLabel(tableName, rawName) : t('Unnamed Column');
 
             return {
                 ...col,
+                ...(Array.isArray(col.options) && {
+                    options: col.options.map((option) => ({ ...option, label: listItemLabel(col.listId, option.value, option.label) }))
+                }),
                 name: rawName,
                 field: rawName,
                 key: rawName,
@@ -154,24 +156,24 @@ class ModuleController {
             const { permissions } = req.body;
 
             if (!userId) {
-                return res.status(400).json({ success: false, message: 'User ID is required.' });
+                return res.status(400).json({ success: false, message: t('User ID is required.') });
             }
 
             if (!Array.isArray(permissions)) {
-                return res.status(400).json({ success: false, message: 'Permissions payload must be an array.' });
+                return res.status(400).json({ success: false, message: t('Permissions payload must be an array.') });
             }
 
             await permissionService.updateUserPermissions(userId, permissions);
 
             return res.json({
                 success: true,
-                message: 'Permissions updated successfully.'
+                message: t('Permissions updated successfully.')
             });
         } catch (error) {
             console.error('Error in updateUserPermissions:', error);
             return res.status(500).json({
                 success: false,
-                message: 'Failed to update permissions.',
+                message: t('Failed to update permissions.'),
                 error: error.message
             });
         }
@@ -181,12 +183,12 @@ class ModuleController {
         const { displayName, tableName, fields, icon } = req.body;
 
         if (!displayName || !tableName || !fields || !Array.isArray(fields) || fields.length === 0) {
-            return res.status(400).json({ success: false, message: 'Missing module configuration schema properties.' });
+            return res.status(400).json({ success: false, message: t('Missing module configuration schema properties.') });
         }
 
         try {
             await moduleService.createModuleSchema(displayName, tableName, fields, icon);
-            return res.json({ success: true, message: 'Table deployed successfully.' });
+            return res.json({ success: true, message: t('Table deployed successfully.') });
         } catch (error) {
             console.error('Module Generation Failure:', error);
             return res.status(500).json({ success: false, message: error.message });
@@ -199,7 +201,7 @@ class ModuleController {
         if (!displayName || !tableName || !fields || !Array.isArray(fields) || fields.length === 0) {
             return res.status(400).json({
                 success: false,
-                message: 'Missing updated module structural schema configurations.'
+                message: t('Missing updated module structural schema configurations.')
             });
         }
 
@@ -207,13 +209,13 @@ class ModuleController {
             await moduleService.updateModuleSchema(displayName, tableName, fields, icon);
             return res.json({
                 success: true,
-                message: 'Module schema definitions altered successfully.'
+                message: t('Module schema definitions altered successfully.')
             });
         } catch (error) {
             console.error(`Module schema structural mutation crash on table "${tableName}":`, error);
             return res.status(500).json({
                 success: false,
-                message: error.message || 'System engine migration error.'
+                message: error.message || t('System engine migration error.')
             });
         }
     }
@@ -226,7 +228,7 @@ class ModuleController {
             if (!(await ensureRecordAccess(req, res))) return undefined;
             const result = await moduleService.updateModuleRecord(tableName, id, recordData, { user: req.user });
             // Messages of the module's workflows, shown to the user
-            return res.json({ success: true, message: 'Dynamic engine data matrix row updated successfully.', workflowMessages: result?.workflowMessages || [] });
+            return res.json({ success: true, message: t('Dynamic engine data matrix row updated successfully.'), workflowMessages: result?.workflowMessages || [] });
         } catch (error) {
             console.error(`Dynamic record adjustment failure on "${tableName}" for ID ${id}:`, error);
             return res.status(500).json({ success: false, message: error.message });
@@ -244,7 +246,7 @@ class ModuleController {
 
             let formattedColumns = [];
             if (payload && Array.isArray(payload.columns)) {
-                formattedColumns = ModuleController.formatColumnsForUI(payload.columns);
+                formattedColumns = ModuleController.formatColumnsForUI(payload.columns, tableName);
             }
 
             const rowsData = payload?.rows || payload?.data || [];
@@ -269,11 +271,17 @@ class ModuleController {
 
     async getModules(req, res) {
         try {
-            const modules = await moduleService.getAllModules();
+            const modules = (await moduleService.getAllModules()).map((module) => ({
+                ...module,
+                display_name: moduleLabel(module.table_name, module.display_name),
+                // Name as typed in the Module Builder, before translation
+                source_name: module.display_name
+            }));
+            modules.sort((a, b) => a.display_name.localeCompare(b.display_name, getLanguage()));
             return res.json({ success: true, modules });
         } catch (error) {
             console.error('Failed to look up dynamic layout registers:', error);
-            return res.status(500).json({ success: false, message: 'Internal engine failure.' });
+            return res.status(500).json({ success: false, message: t('Internal engine failure.') });
         }
     }
 
@@ -285,7 +293,7 @@ class ModuleController {
             try {
                 layout = JSON.parse(layout);
             } catch (e) {
-                return res.status(400).json({ success: false, message: 'Invalid layout JSON string.' });
+                return res.status(400).json({ success: false, message: t('Invalid layout JSON string.') });
             }
         }
 
@@ -302,12 +310,12 @@ class ModuleController {
         );
 
         if (!isValidPayload) {
-            return res.status(400).json({ success: false, message: 'Invalid or missing layout configuration payload format.' });
+            return res.status(400).json({ success: false, message: t('Invalid or missing layout configuration payload format.') });
         }
 
         try {
             await moduleService.saveModuleLayout(tableName, layout);
-            return res.json({ success: true, message: 'Layout configuration stored successfully.' });
+            return res.json({ success: true, message: t('Layout configuration stored successfully.') });
         } catch (error) {
             console.error(`Failed to store layout for table "${tableName}":`, error);
             return res.status(500).json({ success: false, message: error.message });
@@ -340,7 +348,7 @@ class ModuleController {
         const recordData = stripAdminOnlyFields(req);
         try {
             const result = await moduleService.insertModuleRecord(tableName, recordData, { user: req.user });
-            return res.json({ success: true, id: result.insertId, message: 'Dynamic engine data matrix updated successfully.', workflowMessages: result.workflowMessages || [] });
+            return res.json({ success: true, id: result.insertId, message: t('Dynamic engine data matrix updated successfully.'), workflowMessages: result.workflowMessages || [] });
         } catch (error) {
             console.error(`Dynamic record deployment failure on "${tableName}":`, error);
             return res.status(500).json({ success: false, message: error.message });
@@ -358,7 +366,7 @@ class ModuleController {
                 return res.status(400).json({ success: false, message: error.message });
             }
             console.error(`File upload failure on "${req.params.tableName}":`, error);
-            return res.status(500).json({ success: false, message: 'Failed to upload file.' });
+            return res.status(500).json({ success: false, message: t('Failed to upload file.') });
         }
     }
 
@@ -367,7 +375,7 @@ class ModuleController {
         try {
             if (!(await ensureRecordAccess(req, res))) return undefined;
             await moduleService.deleteModuleRecord(tableName, id);
-            return res.json({ success: true, message: 'Record removed successfully.' });
+            return res.json({ success: true, message: t('Record removed successfully.') });
         } catch (error) {
             console.error(`Dynamic record removal failure on "${tableName}" for record ID ${id}:`, error);
             return res.status(500).json({ success: false, message: error.message });
@@ -377,7 +385,7 @@ class ModuleController {
     // GET /api/modules/:tableName/list-preferences — the signed-in user's list settings (visible columns, in order)
     async getListPreferences(req, res) {
         const tableName = sanitizeIdentifier(req.params.tableName);
-        if (!tableName) return res.status(400).json({ success: false, message: 'Invalid table identifier.' });
+        if (!tableName) return res.status(400).json({ success: false, message: t('Invalid table identifier.') });
         // The built-in system admin login has no user record to store preferences on
         if (!req.user?.id) return res.json({ success: true, stored: false, preferences: { visibleColumns: [] } });
 
@@ -393,7 +401,7 @@ class ModuleController {
     // PUT /api/modules/:tableName/list-preferences  { visibleColumns: [...] } (empty = layout default)
     async saveListPreferences(req, res) {
         const tableName = sanitizeIdentifier(req.params.tableName);
-        if (!tableName) return res.status(400).json({ success: false, message: 'Invalid table identifier.' });
+        if (!tableName) return res.status(400).json({ success: false, message: t('Invalid table identifier.') });
         if (!req.user?.id) return res.json({ success: true, stored: false });
 
         try {
@@ -416,7 +424,7 @@ class ModuleController {
             return res.json({ success: true, ...runs });
         } catch (error) {
             console.error(`Failed to load the workflow runs of ${tableName} #${id}:`, error);
-            return res.status(500).json({ success: false, message: 'Failed to load the workflow processes.' });
+            return res.status(500).json({ success: false, message: t('Failed to load the workflow processes.') });
         }
     }
 
@@ -445,7 +453,7 @@ class ModuleController {
 
             let formattedColumns = [];
             if (payload && Array.isArray(payload.columns)) {
-                formattedColumns = ModuleController.formatColumnsForUI(payload.columns);
+                formattedColumns = ModuleController.formatColumnsForUI(payload.columns, tableName);
             }
 
             const rowsData = payload?.rows || payload?.data || [];
@@ -472,7 +480,7 @@ class ModuleController {
         const { tableName } = req.params;
         const cleanTable = sanitizeIdentifier(tableName);
         if (!cleanTable) {
-            return res.status(400).json({ success: false, message: 'Invalid table identifier.' });
+            return res.status(400).json({ success: false, message: t('Invalid table identifier.') });
         }
 
         try {
@@ -485,7 +493,7 @@ class ModuleController {
             });
         } catch (err) {
             console.error(`Error fetching schema for ${tableName}:`, err);
-            return res.status(500).json({ success: false, message: 'Failed to retrieve table schema.' });
+            return res.status(500).json({ success: false, message: t('Failed to retrieve table schema.') });
         }
     }
 
@@ -495,7 +503,7 @@ class ModuleController {
         const { columns = [], filters = [], groupBy } = req.body;
 
         if (!cleanTable) {
-            return res.status(400).json({ success: false, message: 'Invalid table name.' });
+            return res.status(400).json({ success: false, message: t('Invalid table name.') });
         }
 
         try {
@@ -543,7 +551,7 @@ class ModuleController {
             });
         } catch (err) {
             console.error(`Error generating report for ${tableName}:`, err);
-            return res.status(500).json({ success: false, message: 'Failed to generate report.' });
+            return res.status(500).json({ success: false, message: t('Failed to generate report.') });
         }
     }
 }

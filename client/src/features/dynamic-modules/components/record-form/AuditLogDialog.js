@@ -7,14 +7,14 @@ import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { fetchRecordAudit } from '../../api/moduleRecordsApi';
 import { getBaseType } from '../../utils/fieldTypes';
 import FieldDisplayValue from './FieldDisplayValue';
+import { fieldLabel, formatDateTimeLong, t } from '../../../../i18n';
 
 const DATE_TYPES = ['datetime', 'date', 'timestamp'];
 
-const humanize = (name = '') => name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
 const formatDateTime = (value) => {
     const date = new Date(value);
-    return isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    return isNaN(date.getTime()) ? String(value) : formatDateTimeLong(date);
 };
 
 // Renders a logged value the same way the record form shows it (linked record chips, Yes / No...)
@@ -47,7 +47,7 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setState({ loading: false, error: err.response?.data?.message || 'Failed to load the audit log.', entries: [], auditedFields: [] });
+                    setState({ loading: false, error: err.response?.data?.message || t('Failed to load the audit log.'), entries: [], auditedFields: [] });
                 }
             });
 
@@ -57,7 +57,7 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
     const getColumn = (fieldName) => columnsByName.get(String(fieldName).toLowerCase()) || { name: fieldName, type: 'VARCHAR(255)' };
     const getLabel = (fieldName) => {
         const col = columnsByName.get(String(fieldName).toLowerCase());
-        return col?.label || col?.displayName || humanize(fieldName);
+        return col?.label || col?.displayName || fieldLabel('', fieldName);
     };
 
     const { loading, error, entries, auditedFields } = state;
@@ -65,10 +65,11 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <DialogTitle sx={{ fontWeight: 700 }}>
-                Audit Log
+                {t('Audit Log')}
                 <Typography variant="body2" color="text.secondary">
-                    Record #{recordId}
-                    {auditedFields.length > 0 && ` · Audited fields: ${auditedFields.map(getLabel).join(', ')}`}
+                    {auditedFields.length > 0
+                        ? t('Record #{recordId} · Audited fields: {auditedFields}', { recordId, auditedFields: auditedFields.map(getLabel).join(', ') })
+                        : t('Record #{recordId}', { recordId })}
                 </Typography>
             </DialogTitle>
             <DialogContent dividers sx={{ p: 0 }}>
@@ -82,8 +83,8 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
                     <Box sx={{ p: 4, textAlign: 'center' }}>
                         <Typography color="text.secondary">
                             {auditedFields.length === 0
-                                ? 'No fields of this module are audited. Enable "Audit" on fields in the Module Builder to track their changes.'
-                                : 'No changes have been recorded for this record yet.'}
+                                ? t('No fields of this module are audited. Enable "Audit" on fields in the Module Builder to track their changes.')
+                                : t('No changes have been recorded for this record yet.')}
                         </Typography>
                     </Box>
                 ) : (
@@ -91,10 +92,10 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
                         <Table size="small" stickyHeader>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell sx={{ fontWeight: 600 }}>Date</TableCell>
-                                    <TableCell sx={{ fontWeight: 600 }}>Field</TableCell>
-                                    <TableCell sx={{ fontWeight: 600 }}>Change</TableCell>
-                                    <TableCell sx={{ fontWeight: 600 }}>Changed By</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>{t('Date')}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>{t('Field')}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>{t('Change')}</TableCell>
+                                    <TableCell sx={{ fontWeight: 600 }}>{t('Changed By')}</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -111,7 +112,7 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
                                                     <Box><AuditValue col={col} value={entry.newValue} /></Box>
                                                 </Box>
                                             </TableCell>
-                                            <TableCell>{entry.changedBy?.name || 'System'}</TableCell>
+                                            <TableCell>{entry.changedBy?.name || t('System')}</TableCell>
                                         </TableRow>
                                     );
                                 })}
@@ -121,7 +122,7 @@ export default function AuditLogDialog({ open, onClose, tableName, recordId, col
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }}>Close</Button>
+                <Button onClick={onClose} sx={{ textTransform: 'none' }}>{t('Close')}</Button>
             </DialogActions>
         </Dialog>
     );

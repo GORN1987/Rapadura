@@ -11,20 +11,21 @@ import SourceFieldSelect from '../SourceFieldSelect';
 import {
     AGGREGATION_LABELS, BASE_SOURCE, CHART_TYPES, fieldLabel, findField, isGrouping
 } from '../../utils/reportDefinition';
+import { t } from '../../../../i18n';
 
 // Groupings first, then measures, under their own headers
 const renderAggregationOptions = (aggregations = []) => {
     const groups = aggregations.filter(isGrouping);
     const measures = aggregations.filter((op) => !isGrouping(op));
     return [
-        <ListSubheader key="h-group">Group</ListSubheader>,
+        <ListSubheader key="h-group">{t('Group')}</ListSubheader>,
         ...groups.map((op) => <MenuItem key={op} value={op}>{AGGREGATION_LABELS[op] || op}</MenuItem>),
-        <ListSubheader key="h-measure">Calculate</ListSubheader>,
+        <ListSubheader key="h-measure">{t('Calculate')}</ListSubheader>,
         ...measures.map((op) => <MenuItem key={op} value={op}>{AGGREGATION_LABELS[op] || op}</MenuItem>)
     ];
 };
 
-function AggregationSelect({ field, value, onChange, label = 'Operation' }) {
+function AggregationSelect({ field, value, onChange, label = t('Operation') }) {
     return (
         <FormControl size="small" sx={{ minWidth: 170 }} disabled={!field}>
             <InputLabel>{label}</InputLabel>
@@ -96,8 +97,8 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <Typography variant="body2" color="text.secondary">
                 {isAggregate
-                    ? 'Pick the fields to group by and the values to calculate. Fields can come from this module or from modules related to it.'
-                    : 'Pick the columns to show. Fields can come from this module or from modules related to it.'}
+                    ? t('Pick the fields to group by and the values to calculate. Fields can come from this module or from modules related to it.')
+                    : t('Pick the columns to show. Fields can come from this module or from modules related to it.')}
             </Typography>
 
             <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -116,16 +117,16 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
                     />
                 )}
                 <Button variant="outlined" startIcon={<AddIcon />} onClick={handleAdd} disabled={!canAdd}>
-                    Add column
+                    {t('Add column')}
                 </Button>
                 {!isAggregate && (
-                    <Button onClick={handleAddAllModuleFields}>Add all module fields</Button>
+                    <Button onClick={handleAddAllModuleFields}>{t('Add all module fields')}</Button>
                 )}
             </Box>
 
             {columns.length === 0 ? (
                 <Box sx={{ p: 3, textAlign: 'center', bgcolor: 'action.hover', borderRadius: 1 }}>
-                    <Typography color="text.secondary">No columns yet.</Typography>
+                    <Typography color="text.secondary">{t('No columns yet.')}</Typography>
                 </Box>
             ) : (
                 <Box sx={{ overflowX: 'auto' }}>
@@ -133,9 +134,9 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
                     <TableHead>
                         <TableRow>
                             <TableCell width={48}>#</TableCell>
-                            <TableCell>Field</TableCell>
-                            {isAggregate && <TableCell>Operation</TableCell>}
-                            <TableCell align="right">Actions</TableCell>
+                            <TableCell>{t('Field')}</TableCell>
+                            {isAggregate && <TableCell>{t('Operation')}</TableCell>}
+                            <TableCell align="right">{t('Actions')}</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>
@@ -146,7 +147,7 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
                                     <TableCell>{index + 1}</TableCell>
                                     <TableCell>
                                         {fieldLabel(sources, col.source, col.field)}
-                                        {!field && <Chip label="Unavailable" color="error" size="small" sx={{ ml: 1 }} />}
+                                        {!field && <Chip label={t('Unavailable')} color="error" size="small" sx={{ ml: 1 }} />}
                                     </TableCell>
                                     {isAggregate && (
                                         <TableCell>
@@ -158,13 +159,13 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
                                         </TableCell>
                                     )}
                                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                        <IconButton size="small" onClick={() => moveColumn(index, -1)} disabled={index === 0} title="Move up">
+                                        <IconButton size="small" onClick={() => moveColumn(index, -1)} disabled={index === 0} title={t('Move up')}>
                                             <ArrowUpwardIcon fontSize="small" />
                                         </IconButton>
-                                        <IconButton size="small" onClick={() => moveColumn(index, 1)} disabled={index === columns.length - 1} title="Move down">
+                                        <IconButton size="small" onClick={() => moveColumn(index, 1)} disabled={index === columns.length - 1} title={t('Move down')}>
                                             <ArrowDownwardIcon fontSize="small" />
                                         </IconButton>
-                                        <IconButton size="small" color="error" onClick={() => removeColumn(index)} title="Remove">
+                                        <IconButton size="small" color="error" onClick={() => removeColumn(index)} title={t('Remove')}>
                                             <DeleteIcon fontSize="small" />
                                         </IconButton>
                                     </TableCell>
@@ -178,14 +179,14 @@ export default function ColumnsStep({ definition, sources, onColumnsChange, onCh
 
             {isAggregate && columns.length > 0 && !hasMeasure && (
                 <Alert severity="warning">
-                    Add at least one column with a calculation (Count, Sum, Average, ...).
+                    {t('Add at least one column with a calculation (Count, Sum, Average, ...).')}
                 </Alert>
             )}
 
             {isAggregate && (
                 <FormControl size="small" sx={{ maxWidth: 240 }}>
-                    <InputLabel>Chart</InputLabel>
-                    <Select value={definition.chart} label="Chart" onChange={(e) => onChartChange(e.target.value)}>
+                    <InputLabel>{t('Chart')}</InputLabel>
+                    <Select value={definition.chart} label={t('Chart')} onChange={(e) => onChartChange(e.target.value)}>
                         {CHART_TYPES.map((chart) => (
                             <MenuItem key={chart.value} value={chart.value}>{chart.label}</MenuItem>
                         ))}

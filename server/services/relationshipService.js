@@ -3,6 +3,7 @@ const moduleService = require('./moduleService');
 const auditService = require('./auditService');
 const moduleLogicService = require('./moduleLogicService');
 const { SYSTEM_FIELD_NAMES } = require('./systemFields');
+const { moduleLabel, t } = require('../i18n');
 
 /*
  * Linking from a subpanel sets the link field of the target record(s) directly, so the custom module
@@ -96,7 +97,7 @@ const getSubpanelSides = (relType) => (relType === 'many_to_many' ? SIDES : ['pr
 
 const toInt = (value, label) => {
     const num = Number(value);
-    if (!Number.isInteger(num) || num <= 0) throw new Error(`${label} must be a positive integer.`);
+    if (!Number.isInteger(num) || num <= 0) throw new Error(t('{label} must be a positive integer.', { label }));
     return num;
 };
 
@@ -149,7 +150,7 @@ class RelationshipService {
     async getRelationshipRow(relationshipId) {
         await ensureTable();
         const rows = await executeQuery('SELECT * FROM registry_relationships WHERE id = ?', [relationshipId]);
-        if (!rows.length) throw new Error('Relationship not found.');
+        if (!rows.length) throw new Error(t('Relationship not found.'));
         return rows[0];
     }
 
@@ -177,9 +178,9 @@ class RelationshipService {
             id: rel.id,
             type: rel.rel_type,
             primaryTable: rel.primary_table,
-            primaryDisplayName: displayNames.get(rel.primary_table) || rel.primary_table,
+            primaryDisplayName: moduleLabel(rel.primary_table, displayNames.get(rel.primary_table)),
             relatedTable: rel.related_table,
-            relatedDisplayName: displayNames.get(rel.related_table) || rel.related_table,
+            relatedDisplayName: moduleLabel(rel.related_table, displayNames.get(rel.related_table)),
             fkField: rel.fk_field,
             joinTable: rel.join_table,
             isRequired: flags.isRequired,
@@ -193,7 +194,7 @@ class RelationshipService {
      * Admin view: every relationship where `tableName` is on either side.
      */
     async listForModule(tableName) {
-        if (!validateIdentifier(tableName)) throw new Error('Invalid table parameter.');
+        if (!validateIdentifier(tableName)) throw new Error(t('Invalid table parameter.'));
         await this.syncFieldRelationships();
 
         const rows = await executeQuery(
@@ -261,22 +262,22 @@ class RelationshipService {
     }
 
     async assertModuleExists(tableName) {
-        if (!validateIdentifier(tableName)) throw new Error(`Invalid module name: "${tableName}"`);
+        if (!validateIdentifier(tableName)) throw new Error(t('Invalid module name: "{tableName}"', { tableName }));
         const rows = await executeQuery('SELECT 1 FROM registry_modules WHERE table_name = ?', [tableName]);
-        if (!rows.length) throw new Error(`Module "${tableName}" does not exist.`);
+        if (!rows.length) throw new Error(t('Module "{tableName}" does not exist.', { tableName }));
     }
 
     async createRelationship({ type, primaryTable, relatedTable, fieldName }) {
         await ensureTable();
-        if (!REL_TYPES.includes(type)) throw new Error(`Invalid relationship type: "${type}"`);
+        if (!REL_TYPES.includes(type)) throw new Error(t('Invalid relationship type: "{type}"', { type }));
         await this.assertModuleExists(primaryTable);
         await this.assertModuleExists(relatedTable);
 
         if (FK_TYPES.includes(type)) {
             const cleanField = String(fieldName || '').trim();
-            if (!validateIdentifier(cleanField)) throw new Error(`Invalid link field name: "${cleanField}"`);
+            if (!validateIdentifier(cleanField)) throw new Error(t('Invalid link field name: "{cleanField}"', { cleanField }));
             if (['id', 'teams', ...SYSTEM_FIELD_NAMES].includes(cleanField.toLowerCase())) {
-                throw new Error(`"${cleanField}" is a reserved column name.`);
+                throw new Error(t('"{cleanField}" is a reserved column name.', { cleanField }));
             }
 
             const existing = await executeQuery(
@@ -284,7 +285,7 @@ class RelationshipService {
                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND LOWER(COLUMN_NAME) = LOWER(?)`,
                 [relatedTable, cleanField]
             );
-            if (existing.length) throw new Error(`Module "${relatedTable}" already has a column named "${cleanField}".`);
+            if (existing.length) throw new Error(t('Module "{relatedTable}" already has a column named "{cleanField}".', { relatedTable, cleanField }));
 
             const alterParts = [
                 `ADD \`${cleanField}\` INT NULL`,
@@ -358,11 +359,11 @@ class RelationshipService {
      */
     async deleteRelationship(relationshipId) {
         const rel = await this.getRelationshipRow(relationshipId);
-        if (rel.is_system) throw new Error('System relationships cannot be deleted.');
+        if (rel.is_system) throw new Error(t('System relationships cannot be deleted.'));
 
         if (FK_TYPES.includes(rel.rel_type)) {
             if (!validateIdentifier(rel.related_table) || !validateIdentifier(rel.fk_field)) {
-                throw new Error('Corrupted relationship definition.');
+                throw new Error(t('Corrupted relationship definition.'));
             }
 
             const constraints = await listForeignKeys({ table: rel.related_table, column: rel.fk_field });
@@ -384,7 +385,7 @@ class RelationshipService {
                 [rel.related_table, rel.fk_field]
             );
         } else if (rel.join_table) {
-            if (!validateIdentifier(rel.join_table)) throw new Error('Corrupted relationship definition.');
+            if (!validateIdentifier(rel.join_table)) throw new Error(t('Corrupted relationship definition.'));
             await executeQuery(`DROP TABLE IF EXISTS \`${rel.join_table}\`;`);
         }
 
@@ -398,11 +399,11 @@ class RelationshipService {
     async resolveSubpanel(tableName, relationshipId, side) {
         const rel = await this.getRelationshipRow(relationshipId);
         if (!SIDES.includes(side) || !getSubpanelSides(rel.rel_type).includes(side)) {
-            throw new Error('Invalid relationship side.');
+            throw new Error(t('Invalid relationship side.'));
         }
 
         const ownerTable = side === 'primary' ? rel.primary_table : rel.related_table;
-        if (ownerTable !== tableName) throw new Error('Relationship does not belong to this module.');
+        if (ownerTable !== tableName) throw new Error(t('Relationship does not belong to this module.'));
 
         return {
             rel,
@@ -411,7 +412,7 @@ class RelationshipService {
     }
 
     async getLinkedRecords(rel, side, recordId, user) {
-        const id = toInt(recordId, 'Record ID');
+        const id = toInt(recordId, t('Record ID'));
         const targetTable = side === 'primary' ? rel.related_table : rel.primary_table;
         let filters;
 
@@ -448,12 +449,12 @@ class RelationshipService {
     }
 
     async linkRecords(rel, side, recordId, targetId, user) {
-        const id = toInt(recordId, 'Record ID');
-        const target = toInt(targetId, 'Target record ID');
+        const id = toInt(recordId, t('Record ID'));
+        const target = toInt(targetId, t('Target record ID'));
 
         if (FK_TYPES.includes(rel.rel_type)) {
             const { isReadOnly } = await this.getLinkFieldFlags(rel);
-            if (isReadOnly) throw new Error('This relationship field is read-only.');
+            if (isReadOnly) throw new Error(t('This relationship field is read-only.'));
 
             // The link field lives on the target record (and, for one-to-one, on the record it replaces)
             const released = rel.rel_type === 'one_to_one'
@@ -482,13 +483,13 @@ class RelationshipService {
     }
 
     async unlinkRecords(rel, side, recordId, targetId, user) {
-        const id = toInt(recordId, 'Record ID');
-        const target = toInt(targetId, 'Target record ID');
+        const id = toInt(recordId, t('Record ID'));
+        const target = toInt(targetId, t('Target record ID'));
 
         if (FK_TYPES.includes(rel.rel_type)) {
             const { isRequired, isReadOnly } = await this.getLinkFieldFlags(rel);
-            if (isReadOnly) throw new Error('This relationship field is read-only.');
-            if (isRequired) throw new Error('This relationship is required and cannot be removed.');
+            if (isReadOnly) throw new Error(t('This relationship field is read-only.'));
+            if (isRequired) throw new Error(t('This relationship is required and cannot be removed.'));
 
             await withRecordLogic(rel.related_table, [target], { [rel.fk_field]: null }, user, () => (
                 auditService.trackChanges(rel.related_table, [target], user, () => executeQuery(

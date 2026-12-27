@@ -1,5 +1,6 @@
 const { executeQuery } = require('../db');
 const { SYSTEM_FIELDS } = require('./systemFields');
+const { t } = require('../i18n');
 
 /*
  * History of workflow runs ("processes"), shown on each record (Actions › Workflow Processes).
@@ -32,16 +33,16 @@ const parseLog = (value) => {
 };
 
 const STEP_LABELS = {
-    start: 'Start Event',
-    change_fields: 'Change Field Values',
-    send_email: 'Send Email',
-    show_message: 'Show Message',
-    ai_prompt: 'AI Operation',
-    timer: 'Timer',
-    stop: 'Stop Event'
+    get start() { return t('Start Event'); },
+    get change_fields() { return t('Change Field Values'); },
+    get send_email() { return t('Send Email'); },
+    get show_message() { return t('Show Message'); },
+    get ai_prompt() { return t('AI Operation'); },
+    get timer() { return t('Timer'); },
+    get stop() { return t('Stop Event'); }
 };
 
-const labelOf = (node) => (node ? node.label || STEP_LABELS[node.type] || node.type : 'Workflow');
+const labelOf = (node) => (node ? node.label || STEP_LABELS[node.type] || node.type : t('Workflow'));
 
 /*
  * Collects the log of a run in memory and writes it with its status (flush / finish), so a run costs a
@@ -71,7 +72,7 @@ class RunTracker {
     }
 
     fail(err) {
-        this.failed = String(err?.message || err || 'Failed').slice(0, 2000);
+        this.failed = String(err?.message || err || t('Failed')).slice(0, 2000);
         this.note(this.failed, 'failed');
     }
 

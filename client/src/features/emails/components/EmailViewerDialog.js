@@ -6,6 +6,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import AttachFileIcon from '@mui/icons-material/AttachFile';
 import api from '../../../api';
+import { formatDateTimeLong, t } from '../../../i18n';
 
 const formatSize = (bytes) => {
     if (!Number.isFinite(bytes)) return '';
@@ -48,7 +49,7 @@ export default function EmailViewerDialog({ email, onClose }) {
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setState({ loading: false, error: err.response?.data?.message || 'Failed to load this email.', html: '', text: '', attachments: [] });
+                    setState({ loading: false, error: err.response?.data?.message || t('Failed to load this email.'), html: '', text: '', attachments: [] });
                 }
             });
 
@@ -59,20 +60,20 @@ export default function EmailViewerDialog({ email, onClose }) {
 
     if (!email) return null;
 
-    const receivedAt = email.received_at ? new Date(email.received_at).toLocaleString() : '';
+    const receivedAt = email.received_at ? formatDateTimeLong(email.received_at) : '';
     const { loading, error, text, attachments } = state;
 
     return (
         <Dialog open onClose={onClose} maxWidth="md" fullWidth scroll="paper" aria-labelledby="email-viewer-title">
             <DialogTitle id="email-viewer-title" sx={{ pr: 6 }}>
                 <Typography variant="h6" component="div" fontWeight={700} sx={{ overflowWrap: 'anywhere' }}>
-                    {email.subject || '(no subject)'}
+                    {email.subject || t('(no subject)')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
-                    <strong>From:</strong> {email.sender_email || 'Unknown sender'}
+                    <strong>{t('From:')}</strong> {email.sender_email || t('Unknown sender')}
                     {receivedAt && <> · {receivedAt}</>}
                 </Typography>
-                <IconButton aria-label="Close" onClick={onClose} sx={{ position: 'absolute', right: 8, top: 8 }}>
+                <IconButton aria-label={t('Close')} onClick={onClose} sx={{ position: 'absolute', right: 8, top: 8 }}>
                     <CloseIcon />
                 </IconButton>
             </DialogTitle>
@@ -84,7 +85,7 @@ export default function EmailViewerDialog({ email, onClose }) {
                             <Chip
                                 key={`${att.filename}-${idx}`}
                                 icon={<AttachFileIcon />}
-                                label={`${att.filename}${att.size ? ` · ${formatSize(att.size)}` : ''}`}
+                                label={att.size ? `${att.filename} · ${formatSize(att.size)}` : `${att.filename}`}
                                 size="small"
                                 variant="outlined"
                             />
@@ -99,7 +100,7 @@ export default function EmailViewerDialog({ email, onClose }) {
                 ) : frameDocument ? (
                     <Box
                         component="iframe"
-                        title={`Email: ${email.subject || 'no subject'}`}
+                        title={t('Email: {subject}', { subject: email.subject || t('no subject') })}
                         srcDoc={frameDocument}
                         sandbox="allow-popups allow-popups-to-escape-sandbox"
                         referrerPolicy="no-referrer"
@@ -110,13 +111,13 @@ export default function EmailViewerDialog({ email, onClose }) {
                         component="pre"
                         sx={{ m: 0, p: 2, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', fontFamily: 'inherit', fontSize: 14 }}
                     >
-                        {text || 'This email has no content.'}
+                        {text || t('This email has no content.')}
                     </Typography>
                 )}
             </DialogContent>
 
             <DialogActions>
-                <Button onClick={onClose} sx={{ textTransform: 'none' }}>Close</Button>
+                <Button onClick={onClose} sx={{ textTransform: 'none' }}>{t('Close')}</Button>
             </DialogActions>
         </Dialog>
     );

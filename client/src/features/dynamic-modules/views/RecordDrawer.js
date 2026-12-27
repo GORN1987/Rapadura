@@ -21,6 +21,7 @@ import { showWorkflowMessages } from '../../../utils/workflowMessages';
 import {
     clearDrawerTransition, peekDrawerTransition, prefersReducedMotion, registerOpenDrawer, setDrawerTransition
 } from '../utils/drawerTransitions';
+import { t } from '../../../i18n';
 
 const panelPushIn = keyframes`
     from { transform: translateX(100%); }
@@ -192,8 +193,8 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
         } catch (error) {
             console.error('Error saving record:', error);
             await dialogs.alert({
-                title: "Couldn't save the record",
-                message: error.response?.data?.message || 'Failed to save record.',
+                title: t('Couldn\'t save the record'),
+                message: error.response?.data?.message || t('Failed to save record.'),
                 tone: 'error'
             });
         }
@@ -224,7 +225,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
         if (!ViewComponent) {
             return (
                 <Typography color="text.secondary" sx={{ p: 2 }}>
-                    View "{tab.componentName || 'none'}" was not found for this module.
+                    {t('View "{componentName}" was not found for this module.', { componentName: tab.componentName || 'none' })}
                 </Typography>
             );
         }
@@ -314,7 +315,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
 
             <Box sx={{ p: { xs: 1.5, sm: 2 }, display: 'flex', justifyContent: 'flex-end', gap: 1, borderTop: 1, borderColor: 'divider' }}>
                 <Button onClick={onClose} color="inherit" sx={{ textTransform: 'none' }}>
-                    Cancel
+                    {t('Cancel')}
                 </Button>
                 {hasEditPermission && (
                     <Button
@@ -323,7 +324,7 @@ const RecordForm = ({ tableName, columns: rawColumns, record, onClose, onSave, o
                         startIcon={<SaveIcon />}
                         sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none', fontWeight: 600 }}
                     >
-                        Save Changes
+                        {t('Save Changes')}
                     </Button>
                 )}
             </Box>
@@ -388,12 +389,12 @@ const RecordDrawer = ({ loading = false, notFound = false, recordId, stacked = f
                 ) : notFound ? (
                     <CenteredContent>
                         <Box sx={{ textAlign: 'center' }}>
-                            <Typography variant="h6" sx={{ mb: 1 }}>Record not found</Typography>
+                            <Typography variant="h6" sx={{ mb: 1 }}>{t('Record not found')}</Typography>
                             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                No record with ID "{recordId}" exists in this module.
+                                {t('No record with ID "{recordId}" exists in this module.', { recordId })}
                             </Typography>
                             <Button variant="outlined" onClick={handleClose} sx={{ textTransform: 'none' }}>
-                                {stacked ? 'Back' : 'Back to list'}
+                                {stacked ? t('Back') : t('Back to list')}
                             </Button>
                         </Box>
                     </CenteredContent>

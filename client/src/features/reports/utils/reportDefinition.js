@@ -1,57 +1,59 @@
+import { formatDateTimeLong, getLocale, t } from '../../../i18n';
+
 // Shared vocabulary of the report builder: mirrors server/services/reportService.js
 
 export const BASE_SOURCE = 'base';
 
 export const REPORT_TYPES = [
-    { value: 'list', label: 'List', description: 'One row per record with the columns you choose.' },
-    { value: 'aggregate', label: 'Aggregation', description: 'Group records and compute totals such as count, sum or average.' }
+    { value: 'list', get label() { return t('List'); }, get description() { return t('One row per record with the columns you choose.'); } },
+    { value: 'aggregate', get label() { return t('Aggregation'); }, get description() { return t('Group records and compute totals such as count, sum or average.'); } }
 ];
 
 export const CHART_TYPES = [
-    { value: 'none', label: 'No chart' },
-    { value: 'bar', label: 'Bar chart' },
-    { value: 'line', label: 'Line chart' },
-    { value: 'pie', label: 'Pie chart' }
+    { value: 'none', get label() { return t('No chart'); } },
+    { value: 'bar', get label() { return t('Bar chart'); } },
+    { value: 'line', get label() { return t('Line chart'); } },
+    { value: 'pie', get label() { return t('Pie chart'); } }
 ];
 
 export const AGGREGATION_LABELS = {
-    GROUP: 'Group by',
-    GROUP_DAY: 'Group by day',
-    GROUP_MONTH: 'Group by month',
-    GROUP_YEAR: 'Group by year',
-    COUNT: 'Count',
-    COUNT_DISTINCT: 'Count distinct',
-    SUM: 'Sum',
-    AVG: 'Average',
-    MIN: 'Minimum',
-    MAX: 'Maximum'
+    get GROUP() { return t('Group by'); },
+    get GROUP_DAY() { return t('Group by day'); },
+    get GROUP_MONTH() { return t('Group by month'); },
+    get GROUP_YEAR() { return t('Group by year'); },
+    get COUNT() { return t('Count'); },
+    get COUNT_DISTINCT() { return t('Count distinct'); },
+    get SUM() { return t('Sum'); },
+    get AVG() { return t('Average'); },
+    get MIN() { return t('Minimum'); },
+    get MAX() { return t('Maximum'); }
 };
 
 export const OPERATOR_LABELS = {
-    equals: 'equals',
-    not_equals: 'does not equal',
-    contains: 'contains',
-    not_contains: 'does not contain',
-    starts_with: 'starts with',
-    ends_with: 'ends with',
-    greater_than: 'greater than',
-    greater_or_equal: 'greater than or equal to',
-    less_than: 'less than',
-    less_or_equal: 'less than or equal to',
-    is_empty: 'is empty',
-    is_not_empty: 'is not empty',
-    is_true: 'is true',
-    is_false: 'is false'
+    get equals() { return t('equals'); },
+    get not_equals() { return t('does not equal'); },
+    get contains() { return t('contains'); },
+    get not_contains() { return t('does not contain'); },
+    get starts_with() { return t('starts with'); },
+    get ends_with() { return t('ends with'); },
+    get greater_than() { return t('greater than'); },
+    get greater_or_equal() { return t('greater than or equal to'); },
+    get less_than() { return t('less than'); },
+    get less_or_equal() { return t('less than or equal to'); },
+    get is_empty() { return t('is empty'); },
+    get is_not_empty() { return t('is not empty'); },
+    get is_true() { return t('is true'); },
+    get is_false() { return t('is false'); }
 };
 
 // Date fields read better with before / after wording
 const DATE_OPERATOR_LABELS = {
-    equals: 'is on',
-    not_equals: 'is not on',
-    greater_than: 'is after',
-    greater_or_equal: 'is on or after',
-    less_than: 'is before',
-    less_or_equal: 'is on or before'
+    get equals() { return t('is on'); },
+    get not_equals() { return t('is not on'); },
+    get greater_than() { return t('is after'); },
+    get greater_or_equal() { return t('is on or after'); },
+    get less_than() { return t('is before'); },
+    get less_or_equal() { return t('is on or before'); }
 };
 
 export const VALUELESS_OPERATORS = ['is_empty', 'is_not_empty', 'is_true', 'is_false'];
@@ -105,13 +107,13 @@ export const buildSources = (schema) => {
         {
             key: BASE_SOURCE,
             label: schema.module.displayName,
-            description: 'Fields of this module',
+            description: t('Fields of this module'),
             fields: schema.module.fields
         },
         ...schema.links.map((link) => ({
             key: link.key,
             label: link.label,
-            description: link.cardinality === 'many' ? `${link.description} · may return several rows` : link.description,
+            description: link.cardinality === 'many' ? t('{description} · may return several rows', { description: link.description }) : link.description,
             fields: link.fields
         }))
     ];
@@ -146,19 +148,25 @@ export const adaptColumnsToType = (columns, type) => {
         });
 };
 
+// Label of a list item; other values, and keys no longer in the list, as they are
+export const optionLabel = (options, value) => (
+    options?.find((option) => String(option.value) === String(value))?.label ?? value
+);
+
 export const formatCellValue = (value, column) => {
     if (value === null || value === undefined || value === '') return '—';
     const isMeasure = column?.role === 'measure';
-    if (!isMeasure && column?.kind === 'boolean') return Number(value) ? 'Yes' : 'No';
+    if (!isMeasure && column?.kind === 'boolean') return Number(value) ? t('Yes') : t('No');
     if (!isMeasure && column?.kind === 'date' && column?.aggregate !== 'GROUP_DAY'
         && column?.aggregate !== 'GROUP_MONTH' && column?.aggregate !== 'GROUP_YEAR') {
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+        return Number.isNaN(date.getTime()) ? String(value) : formatDateTimeLong(date);
     }
     if (isMeasure && column?.aggregate === 'AVG') {
         const num = Number(value);
-        return Number.isNaN(num) ? String(value) : num.toLocaleString(undefined, { maximumFractionDigits: 2 });
+        return Number.isNaN(num) ? String(value) : num.toLocaleString(getLocale(), { maximumFractionDigits: 2 });
     }
+    if (column?.options) return String(optionLabel(column.options, value));
     if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
 };

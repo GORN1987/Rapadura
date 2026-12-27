@@ -1,3 +1,5 @@
+import { getLocale, moduleLabel } from '../../../i18n';
+
 // Normalizes DB types like "VARCHAR(255)" or "DECIMAL(10,2)" to "varchar" / "decimal"
 export const getBaseType = (col) =>
     String(col?.type || col?.dataType || '').toLowerCase().split('(')[0].trim();
@@ -73,7 +75,8 @@ export const canEditField = (col, hasEditPermission) =>
 
 export const getFieldLabel =(col) => col.label || col.name.toUpperCase();
 
-export const formatTableName = (tableName = '') => tableName.replace(/_/g, ' ');
+// Caption of a module, in the user's language
+export const formatTableName = (tableName = '') => (tableName ? moduleLabel(tableName) : '');
 
 // System modules have their own pages (/users, /admin/teams); every other module lives at /modules/:table
 const SYSTEM_MODULE_PATHS = { users: '/users', teams: '/admin/teams' };
@@ -95,5 +98,5 @@ export const formatDateTime = (value) => {
     if (value === null || value === undefined || value === '') return '';
     const date = value instanceof Date ? value : new Date(value);
     if (isNaN(date.getTime())) return String(value);
-    return date.toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' });
+    return date.toLocaleString(getLocale(), { dateStyle: 'short', timeStyle: 'short' });
 };

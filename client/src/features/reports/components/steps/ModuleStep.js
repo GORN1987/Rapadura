@@ -5,6 +5,7 @@ import {
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import FunctionsIcon from '@mui/icons-material/Functions';
 import { REPORT_TYPES, collectConditions } from '../../utils/reportDefinition';
+import { t } from '../../../../i18n';
 
 const TYPE_ICONS = { list: TableRowsIcon, aggregate: FunctionsIcon };
 
@@ -15,17 +16,17 @@ export default function ModuleStep({ definition, modules, onNameChange, onModule
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, maxWidth: 720 }}>
             <TextField
                 size="small"
-                label="Report name"
+                label={t('Report name')}
                 value={definition.name}
                 onChange={(e) => onNameChange(e.target.value)}
                 required
             />
 
             <FormControl size="small" required>
-                <InputLabel>Module</InputLabel>
+                <InputLabel>{t('Module')}</InputLabel>
                 <Select
                     value={modules.some((m) => m.table_name === definition.module) ? definition.module : ''}
-                    label="Module"
+                    label={t('Module')}
                     onChange={(e) => onModuleChange(e.target.value)}
                 >
                     {modules.map((mod) => (
@@ -37,12 +38,12 @@ export default function ModuleStep({ definition, modules, onNameChange, onModule
             </FormControl>
             {hasConfiguration && (
                 <Alert severity="info" sx={{ mt: -2 }}>
-                    Changing the module clears the columns and filters chosen in the next steps.
+                    {t('Changing the module clears the columns and filters chosen in the next steps.')}
                 </Alert>
             )}
 
             <Box>
-                <Typography variant="subtitle2" sx={{ mb: 1 }}>Report type</Typography>
+                <Typography variant="subtitle2" sx={{ mb: 1 }}>{t('Report type')}</Typography>
                 <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
                     {REPORT_TYPES.map((type) => {
                         const Icon = TYPE_ICONS[type.value];

@@ -10,6 +10,7 @@ import UploadIcon from '@mui/icons-material/Upload';
 import AssistantAvatar, { AVATAR_PRESETS } from '../../assistant/components/AssistantAvatar';
 import { uploadAssistantAvatar } from '../../assistant/api/assistantApi';
 import { fetchAiSettings, saveAiSettings, testOllama } from '../../emails/api/emailAiSearchApi';
+import { t } from '../../../i18n';
 
 const errorMessage = (err, fallback) => err.response?.data?.message || fallback;
 
@@ -38,7 +39,7 @@ const renderModelOption = (models) => (props, name) => {
             <Box>
                 <Typography variant="body2" fontWeight={600}>{name}</Typography>
                 <Typography variant="caption" color="text.secondary">
-                    {[m?.parameterSize, m?.family, formatSize(m?.sizeBytes), canReadPictures(m) && 'reads images', canCallTools(m) && 'calls tools'].filter(Boolean).join(' · ')}
+                    {[m?.parameterSize, m?.family, formatSize(m?.sizeBytes), canReadPictures(m) && t('reads images'), canCallTools(m) && t('calls tools')].filter(Boolean).join(' · ')}
                 </Typography>
             </Box>
         </li>
@@ -64,12 +65,12 @@ export default function AiSettingsView() {
             if (!quiet) {
                 setStatus({
                     severity: 'success',
-                    text: `Connected to Ollama ${result.version}. ${result.models.length} model(s) installed.`
+                    text: t('Connected to Ollama {version}. {count} model(s) installed.', { version: result.version, count: result.models.length })
                 });
             }
         } catch (err) {
             setModels([]);
-            if (!quiet) setStatus({ severity: 'error', text: errorMessage(err, 'Could not reach Ollama.') });
+            if (!quiet) setStatus({ severity: 'error', text: errorMessage(err, t('Could not reach Ollama.')) });
         } finally {
             setBusy(null);
         }
@@ -82,7 +83,7 @@ export default function AiSettingsView() {
                 setForm(toForm(settings));
                 if (settings.ollamaUrl) loadModels(settings.ollamaUrl, { quiet: true });
             } catch (err) {
-                setStatus({ severity: 'error', text: errorMessage(err, 'Failed to load the AI settings.') });
+                setStatus({ severity: 'error', text: errorMessage(err, t('Failed to load the AI settings.')) });
             } finally {
                 setLoaded(true);
             }
@@ -94,9 +95,9 @@ export default function AiSettingsView() {
         try {
             const settings = await saveAiSettings({ ...form, maxChars: Number(form.maxChars) });
             setForm(toForm(settings));
-            setStatus({ severity: 'success', text: 'AI settings saved.' });
+            setStatus({ severity: 'success', text: t('AI settings saved.') });
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Failed to save the AI settings.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Failed to save the AI settings.')) });
         } finally {
             setBusy(null);
         }
@@ -110,10 +111,10 @@ export default function AiSettingsView() {
     const modelMissing = form.model && models.length > 0 && !selectedModel;
     const agentCandidate = models.find((m) => m.name === (form.agentModel || form.model));
     const agentModelMissing = form.agentModel && models.length > 0 && !agentCandidate;
-    let agentModelHelp = 'Needs a model that can call tools (e.g. qwen3, llama3.1, gemma4). Empty uses the model above.';
-    if (agentModelMissing) agentModelHelp = 'This model is not installed on the Ollama server.';
+    let agentModelHelp = t('Needs a model that can call tools (e.g. qwen3, llama3.1, gemma4). Empty uses the model above.');
+    if (agentModelMissing) agentModelHelp = t('This model is not installed on the Ollama server.');
     else if (agentCandidate && agentCandidate.capabilities?.length && !canCallTools(agentCandidate)) {
-        agentModelHelp = `${agentCandidate.name} can't call tools, so the assistant can't act in the app. Pick a model that can.`;
+        agentModelHelp = t('{name} can\'t call tools, so the assistant can\'t act in the app. Pick a model that can.', { name: agentCandidate.name });
     }
 
     const uploadAvatar = async (event) => {
@@ -125,7 +126,7 @@ export default function AiSettingsView() {
             const path = await uploadAssistantAvatar(file);
             setForm((f) => ({ ...f, agentAvatar: path }));
         } catch (err) {
-            setStatus({ severity: 'error', text: errorMessage(err, 'Failed to upload the image.') });
+            setStatus({ severity: 'error', text: errorMessage(err, t('Failed to upload the image.')) });
         } finally {
             setBusy(null);
         }
@@ -133,18 +134,17 @@ export default function AiSettingsView() {
 
     const visionCandidate = models.find((m) => m.name === (form.visionModel || form.model));
     const visionMissing = form.visionModel && models.length > 0 && !visionCandidate;
-    let visionHelp = 'Reads images and scanned PDFs in the document AI search (e.g. llava, gemma3, qwen2.5vl). Empty uses the model above.';
-    if (visionMissing) visionHelp = 'This model is not installed on the Ollama server.';
+    let visionHelp = t('Reads images and scanned PDFs in the document AI search (e.g. llava, gemma3, qwen2.5vl). Empty uses the model above.');
+    if (visionMissing) visionHelp = t('This model is not installed on the Ollama server.');
     else if (visionCandidate && visionCandidate.capabilities?.length && !canReadPictures(visionCandidate)) {
-        visionHelp = `${visionCandidate.name} can't read images: images and scanned PDFs without text will be skipped. Pick a vision model.`;
+        visionHelp = t('{name} can\'t read images: images and scanned PDFs without text will be skipped. Pick a vision model.', { name: visionCandidate.name });
     }
 
     return (
         <Box sx={{ maxWidth: 720 }}>
-            <Typography variant="h4" fontWeight={700} gutterBottom>AI Search Settings</Typography>
+            <Typography variant="h4" fontWeight={700} gutterBottom>{t('AI Search Settings')}</Typography>
             <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
-                The email and document AI searches send each email or document to an Ollama model, which flags the ones
-                pertinent to what the user is looking for. Enter the address of the Ollama server and pick the models to use.
+                {t('The email and document AI searches send each email or document to an Ollama model, which flags the ones pertinent to what the user is looking for. Enter the address of the Ollama server and pick the models to use.')}
             </Typography>
 
             {status && <Alert severity={status.severity} onClose={() => setStatus(null)} sx={{ mb: 2 }}>{status.text}</Alert>}
@@ -153,11 +153,11 @@ export default function AiSettingsView() {
                 <Stack spacing={3}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'flex-start' }}>
                         <TextField
-                            label="Ollama URL"
+                            label={t('Ollama URL')}
                             value={form.ollamaUrl}
                             onChange={(e) => setForm((f) => ({ ...f, ollamaUrl: e.target.value }))}
                             placeholder="http://localhost:11434"
-                            helperText="Address the server reaches Ollama at."
+                            helperText={t('Address the server reaches Ollama at.')}
                             fullWidth
                         />
                         <Button
@@ -167,7 +167,7 @@ export default function AiSettingsView() {
                             disabled={!form.ollamaUrl || Boolean(busy)}
                             sx={{ textTransform: 'none', whiteSpace: 'nowrap', minWidth: 170, height: 56 }}
                         >
-                            Test & load models
+                            {t('Test & load models')}
                         </Button>
                     </Stack>
 
@@ -180,10 +180,10 @@ export default function AiSettingsView() {
                         renderInput={(params) => (
                             <TextField
                                 {...params}
-                                label="Model"
+                                label={t('Model')}
                                 helperText={modelMissing
-                                    ? 'This model is not installed on the Ollama server.'
-                                    : 'A general chat model works best (e.g. llama3.1:8b). Load the list with "Test & load models".'}
+                                    ? t('This model is not installed on the Ollama server.')
+                                    : t('A general chat model works best (e.g. llama3.1:8b). Load the list with "Test & load models".')}
                                 error={Boolean(modelMissing)}
                             />
                         )}
@@ -198,8 +198,8 @@ export default function AiSettingsView() {
                         renderInput={(params) => (
                             <TextField
                                 {...params}
-                                label="Vision model (optional)"
-                                placeholder={form.model || 'Same as the model'}
+                                label={t('Vision model (optional)')}
+                                placeholder={form.model || t('Same as the model')}
                                 helperText={visionHelp}
                                 error={Boolean(visionMissing)}
                             />
@@ -207,33 +207,32 @@ export default function AiSettingsView() {
                     />
 
                     <TextField
-                        label="Characters of each email or document sent to the model"
+                        label={t('Characters of each email or document sent to the model')}
                         type="number"
                         value={form.maxChars}
                         onChange={(e) => setForm((f) => ({ ...f, maxChars: e.target.value }))}
                         inputProps={{ min: 500, max: 50000, step: 500 }}
-                        helperText="Longer texts are cut. Fewer characters make the search faster; more give the model more context."
+                        helperText={t('Longer texts are cut. Fewer characters make the search faster; more give the model more context.')}
                     />
 
                     <Divider />
 
                     <Box>
-                        <Typography variant="h6" fontWeight={700}>Assistant</Typography>
+                        <Typography variant="h6" fontWeight={700}>{t('Assistant')}</Typography>
                         <Typography variant="body2" color="text.secondary">
-                            The chat agent at the bottom right of every page. It does what each user asks with that user's
-                            permissions, through the app's MCP tools, and asks before changing anything.
+                            {t('The chat agent at the bottom right of every page. It does what each user asks with that user\'s permissions, through the app\'s MCP tools, and asks before changing anything.')}
                         </Typography>
                     </Box>
 
                     <FormControlLabel
                         control={<Switch checked={form.agentEnabled} onChange={(e) => setForm((f) => ({ ...f, agentEnabled: e.target.checked }))} />}
-                        label="Show the assistant to users"
+                        label={t('Show the assistant to users')}
                     />
 
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }}>
                         <AssistantAvatar value={form.agentAvatar} name={form.agentName} size={64} />
                         <TextField
-                            label="Name"
+                            label={t('Name')}
                             value={form.agentName}
                             onChange={(e) => setForm((f) => ({ ...f, agentName: e.target.value }))}
                             inputProps={{ maxLength: 100 }}
@@ -242,7 +241,7 @@ export default function AiSettingsView() {
                     </Stack>
 
                     <Box>
-                        <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>Avatar</Typography>
+                        <Typography variant="body2" fontWeight={600} sx={{ mb: 1 }}>{t('Avatar')}</Typography>
                         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
                             {AVATAR_PRESETS.map((preset) => {
                                 const value = `preset:${preset.key}`;
@@ -273,7 +272,7 @@ export default function AiSettingsView() {
                                 disabled={Boolean(busy)}
                                 sx={{ textTransform: 'none', ml: 1 }}
                             >
-                                Upload image
+                                {t('Upload image')}
                                 <input hidden type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={uploadAvatar} />
                             </Button>
                         </Stack>
@@ -288,8 +287,8 @@ export default function AiSettingsView() {
                         renderInput={(params) => (
                             <TextField
                                 {...params}
-                                label="Assistant model (optional)"
-                                placeholder={form.model || 'Same as the model'}
+                                label={t('Assistant model (optional)')}
+                                placeholder={form.model || t('Same as the model')}
                                 helperText={agentModelHelp}
                                 error={Boolean(agentModelMissing)}
                             />
@@ -304,7 +303,7 @@ export default function AiSettingsView() {
                             disabled={!form.ollamaUrl || !form.model || Boolean(busy)}
                             sx={{ textTransform: 'none' }}
                         >
-                            Save settings
+                            {t('Save settings')}
                         </Button>
                     </Box>
                 </Stack>

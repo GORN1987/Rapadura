@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../../api';
 import EmailViewerDialog from '../components/EmailViewerDialog';
 import EmailAiSearch from '../components/EmailAiSearch';
+import { formatDateTimeLong, getLocale, t } from '../../../i18n';
 
 // --- HELPERS: Clean up encoding bugs ---
 const decodeHtmlStrings = (htmlString) => {
@@ -15,20 +16,20 @@ const decodeHtmlStrings = (htmlString) => {
 
 // --- Email Card Sub-component ---
 const EmailCard = ({ email, onViewFull, aiFlag, onToggleReviewed, reviewBusy }) => {
-  const sender = email.sender_email || 'Unknown Sender';
-  const snippet = email.snippet || 'No content preview available.';
-  const date = email.received_at ? new Date(email.received_at).toLocaleDateString() : 'Unknown Date';
-  const cleanSubject = decodeHtmlStrings(email.subject || 'No Subject');
+  const sender = email.sender_email || t('Unknown Sender');
+  const snippet = email.snippet || t('No content preview available.');
+  const date = email.received_at ? new Date(email.received_at).toLocaleDateString(getLocale()) : t('Unknown Date');
+  const cleanSubject = decodeHtmlStrings(email.subject || t('No Subject'));
   const reviewed = Boolean(email.reviewed_at);
   const reviewedTitle = reviewed
-    ? `Reviewed${email.reviewed_by_name ? ` by ${email.reviewed_by_name}` : ''} on ${new Date(email.reviewed_at).toLocaleString()}`
+    ? email.reviewed_by_name ? t('Reviewed by {reviewed_by_name} on {value}', { reviewed_by_name: email.reviewed_by_name, value: formatDateTimeLong(email.reviewed_at) }) : t('Reviewed on {value}', { value: formatDateTimeLong(email.reviewed_at) })
     : '';
 
   return (
     <div style={{ ...styles.card, ...(aiFlag && aiFlag.status !== 'dismissed' ? styles.flaggedCard : {}), ...(reviewed ? styles.reviewedCard : {}) }}>
       {aiFlag && aiFlag.status !== 'dismissed' && (
         <div style={styles.flagBadge} title={aiFlag.reason}>
-          ✦ AI flagged{aiFlag.status === 'confirmed' ? ' · confirmed' : ' · to review'}
+          {aiFlag.status === 'confirmed' ? t('✦ AI flagged · confirmed') : t('✦ AI flagged · to review')}
         </div>
       )}
       <div style={styles.header}>
@@ -40,14 +41,14 @@ const EmailCard = ({ email, onViewFull, aiFlag, onToggleReviewed, reviewBusy }) 
         {snippet.length > 150 ? snippet.substring(0, 150) + '...' : snippet}
       </div>
       <div style={styles.actions}>
-        <button style={styles.readButton} onClick={() => onViewFull(email)}>View Full Email</button>
+        <button style={styles.readButton} onClick={() => onViewFull(email)}>{t('View Full Email')}</button>
         {reviewed && <span style={styles.reviewedBadge} title={reviewedTitle}>✓ {reviewedTitle}</span>}
         <button
           style={{ ...(reviewed ? styles.unreviewButton : styles.reviewButton), ...(reviewBusy ? styles.busyButton : {}) }}
           onClick={() => onToggleReviewed(email, !reviewed)}
           disabled={reviewBusy}
         >
-          {reviewed ? 'Mark as not reviewed' : '✓ Mark as reviewed'}
+          {reviewed ? t('Mark as not reviewed') : t('✓ Mark as reviewed')}
         </button>
       </div>
     </div>
@@ -89,7 +90,7 @@ function EmailListManager() {
         setTotalPages(response.data.totalPages);
         setError(null);
       } catch (err) {
-        setError("Failed to fetch emails. Please check your connection.");
+        setError(t('Failed to fetch emails. Please check your connection.'));
       } finally {
         setLoading(false);
       }
@@ -105,7 +106,7 @@ function EmailListManager() {
       const review = { reviewed_at: data.reviewed_at, reviewed_by: data.reviewed_by, reviewed_by_name: data.reviewed_by_name };
       setEmails((prev) => prev.map((e) => (e.id === email.id ? { ...e, ...review } : e)));
     } catch (err) {
-      window.alert(err.response?.data?.message || 'Could not update the email. Please try again.');
+      window.alert(err.response?.data?.message || t('Could not update the email. Please try again.'));
     } finally {
       setReviewBusy((prev) => {
         const next = new Set(prev);
@@ -120,22 +121,22 @@ function EmailListManager() {
     setCurrentPage(1); // Force reset view step boundaries back to page 1
   };
 
-  if (loading && emails.length === 0) return <div style={styles.container}>Loading your emails...</div>;
+  if (loading && emails.length === 0) return <div style={styles.container}>{t('Loading your emails...')}</div>;
   if (error) return <div style={styles.container}><p style={styles.errorText}>{error}</p></div>;
 
   return (
     <div style={styles.container}>
       <div style={styles.titleContainer}>
-        <h2 style={styles.titleText}>Your Latest Messages</h2>
+        <h2 style={styles.titleText}>{t('Your Latest Messages')}</h2>
         <button style={styles.sortButton} onClick={toggleSortOrder}>
-          Sort: {sortOrder === 'desc' ? '📅 Newest First' : '⏳ Oldest First'}
+          {sortOrder === 'desc' ? t('Sort: 📅 Newest First') : t('Sort: ⏳ Oldest First')}
         </button>
       </div>
       
       <EmailAiSearch onOpenEmail={setSelectedEmail} onFlagsChange={setAiFlags} />
 
       {emails.length === 0 ? (
-        <p>You have no emails to display.</p>
+        <p>{t('You have no emails to display.')}</p>
       ) : (
         <div style={styles.listContainer}>
           {emails.map((email, index) => (
@@ -159,7 +160,7 @@ function EmailListManager() {
             disabled={currentPage === 1}
             style={{...styles.pageButton, ...(currentPage === 1 ? styles.disabledButton : {})}}
           >
-            &laquo; Prev
+            {t('« Prev')}
           </button>
           
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNumber) => (
@@ -177,7 +178,7 @@ function EmailListManager() {
             disabled={currentPage === totalPages}
             style={{...styles.pageButton, ...(currentPage === totalPages ? styles.disabledButton : {})}}
           >
-            Next &raquo;
+            {t('Next »')}
           </button>
         </div>
       )}

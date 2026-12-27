@@ -2,6 +2,7 @@ import { buildCsv, csvFilename, downloadCsv } from '../../../utils/csvExport';
 import { searchModuleRecords } from '../api/moduleRecordsApi';
 import { getBaseType, getListOptionLabel, isBooleanField, isDateField, isListField, isRelationshipField, isTeamsField } from './fieldTypes';
 import { getRecordLabel } from './relatedRecordLabels';
+import { t } from '../../../i18n';
 
 // Password values never leave the app
 export const getExportableColumns = (columns) => columns.filter((col) => getBaseType(col) !== 'password');
@@ -54,7 +55,7 @@ export const exportModuleCsv = async ({ tableName, columns, rows }) => {
         if (isTeamsField(col)) return (Array.isArray(value) ? value : []).map((team) => team?.name ?? team).join('; ');
         if (value === null || value === undefined || value === '') return '';
         if (isRelationshipField(col)) return labels.get(`${col.relatedTable}:${value}`) || `#${value}`;
-        if (isBooleanField(col)) return value === true || value === 1 || value === '1' || value === 'true' ? 'Yes' : 'No';
+        if (isBooleanField(col)) return value === true || value === 1 || value === '1' || value === 'true' ? t('Yes') : t('No');
         if (isDateField(col)) return formatCsvDate(value);
         if (isListField(col)) return getListOptionLabel(col, value);
         return value;

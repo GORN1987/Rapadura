@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { createAppTheme, DEFAULT_THEME_MODE, THEME_MODES } from './appTheme';
+import { useLanguage } from '../i18n/LanguageProvider';
 import api from '../api';
 
 /*
@@ -31,6 +32,7 @@ const ThemeModeContext = createContext({ mode: DEFAULT_THEME_MODE, applyMode: ()
 
 export function ThemeModeProvider({ children }) {
     const [mode, setMode] = useState(readCachedMode);
+    const { language } = useLanguage();
 
     // Shows `nextMode` without saving it to the server (e.g. the mode loaded with the user's session)
     const applyMode = useCallback((nextMode) => {
@@ -51,7 +53,7 @@ export function ThemeModeProvider({ children }) {
         }
     }, [mode, applyMode]);
 
-    const theme = useMemo(() => createAppTheme(mode), [mode]);
+    const theme = useMemo(() => createAppTheme(mode, language), [mode, language]);
     const value = useMemo(() => ({ mode, applyMode, saveMode }), [mode, applyMode, saveMode]);
 
     return (

@@ -1,24 +1,26 @@
 import React, { useState } from 'react';
-import { Alert, Box, Paper, Typography } from '@mui/material';
+import { Alert, Box, MenuItem, Paper, TextField, Typography } from '@mui/material';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { useLanguage } from '../../../../i18n/LanguageProvider';
 import { useThemeMode } from '../../../../theme/ThemeModeProvider';
 import { useCurrentUser } from '../../../auth/CurrentUserContext';
 import api from '../../../../api';
+import { rich, t } from '../../../../i18n';
 
 const THEME_OPTIONS = [
     {
         mode: 'dark',
-        label: 'Dark',
-        description: 'Dark navigation and pages. Easier on the eyes in low light.',
+        get label() { return t('Dark'); },
+        get description() { return t('Dark navigation and pages. Easier on the eyes in low light.'); },
         Icon: DarkModeIcon,
         preview: { nav: '#111827', page: '#0f172a', card: '#1e293b', line: '#334155' }
     },
     {
         mode: 'light',
-        label: 'Light',
-        description: 'Light navigation and pages.',
+        get label() { return t('Light'); },
+        get description() { return t('Light navigation and pages.'); },
         Icon: LightModeIcon,
         preview: { nav: '#ffffff', page: '#f9fafb', card: '#ffffff', line: '#e2e8f0' }
     }
@@ -38,24 +40,47 @@ const ThemePreview = ({ colors }) => (
     </Box>
 );
 
-const getUserName = (user) => user?.display_name || user?.email || (user?.id ? `user #${user.id}` : 'another account');
+const getUserName = (user) => user?.display_name || user?.email || (user?.id ? t('user #{id}', { id: user.id }) : t('another account'));
 
 /**
- * "Preferences" tab of a user record: the colour theme of the app.
- * Users change their own theme (applied straight away). Admins can also set another user's theme,
- * which is saved for that user without changing the admin's own screen. Everyone else sees it read-only.
+ * "Preferences" tab of a user record: the language and colour theme of the app.
+ * Users change their own (applied straight away). Admins can also set another user's preferences,
+ * which are saved for that user without changing the admin's own screen. Everyone else sees it read-only.
  */
 export default function UserPreferences({ record, recordId }) {
     const currentUser = useCurrentUser();
     const { mode, saveMode } = useThemeMode();
     const [error, setError] = useState('');
     const [saving, setSaving] = useState(false);
+    const { languages, systemLanguage, userLanguage, saveLanguage } = useLanguage();
+    const [savedOtherLanguage, setSavedOtherLanguage] = useState(null);
     const [savedOtherMode, setSavedOtherMode] = useState(null);
 
     const isOwnProfile = currentUser?.id !== undefined && currentUser?.id !== null && String(currentUser.id) === String(recordId);
     const isAdmin = Boolean(currentUser?.is_admin);
     const canChange = isOwnProfile || isAdmin;
     const selectedMode = isOwnProfile ? mode : (savedOtherMode || record?.theme_mode || 'dark');
+
+    const selectedLanguage = isOwnProfile ? userLanguage : (savedOtherLanguage ?? record?.language ?? '');
+    const systemLanguageName = languages.find(({ code }) => code === systemLanguage)?.name || systemLanguage;
+
+    const handleLanguage = async (event) => {
+        const nextLanguage = event.target.value;
+        setError('');
+        setSaving(true);
+        try {
+            if (isOwnProfile) {
+                await saveLanguage(nextLanguage);
+            } else {
+                await api.put('/auth/preferences', { language: nextLanguage || null, userId: recordId });
+                setSavedOtherLanguage(nextLanguage);
+            }
+        } catch (err) {
+            setError(err.response?.data?.message || t('Could not save the language. Please try again.'));
+        } finally {
+            setSaving(false);
+        }
+    };
 
     const handleSelect = async (nextMode) => {
         if (!canChange || saving || nextMode === selectedMode) return;
@@ -69,7 +94,7 @@ export default function UserPreferences({ record, recordId }) {
                 setSavedOtherMode(nextMode);
             }
         } catch (err) {
-            setError(err.response?.data?.message || 'Could not save the theme. Please try again.');
+            setError(err.response?.data?.message || t('Could not save the theme. Please try again.'));
         } finally {
             setSaving(false);
         }
@@ -79,25 +104,43 @@ export default function UserPreferences({ record, recordId }) {
 
     return (
         <Box sx={{ maxWidth: 640 }}>
-            <Typography variant="subtitle1" fontWeight={600}>Colour theme</Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                {isOwnProfile
-                    ? 'Choose how Rapadura CRM looks for you. The change applies straight away and is saved to your profile.'
-                    : `Theme used by ${recordName}.`}
-            </Typography>
-
             {!isOwnProfile && (
                 <Alert severity="info" sx={{ mb: 2 }}>
-                    You are signed in as <strong>{getUserName(currentUser)}</strong>, so this is someone else's profile.{' '}
                     {isAdmin
-                        ? `As an admin you can set ${recordName}'s theme; it won't change your own screen. To change your own theme, open your profile from your photo at the top right.`
-                        : 'Only they (or an admin) can change it. To change your own theme, open your profile from your photo at the top right.'}
+                        ? rich('You are signed in as {name}, so this is someone else\'s profile. As an admin you can set {recordName}\'s preferences; it won\'t change your own screen. To change your own, open your profile from your photo at the top right.', { name: <strong>{getUserName(currentUser)}</strong>, recordName })
+                        : rich('You are signed in as {name}, so this is someone else\'s profile. Only they (or an admin) can change it. To change your own preferences, open your profile from your photo at the top right.', { name: <strong>{getUserName(currentUser)}</strong> })}
                 </Alert>
             )}
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-            <Box role="radiogroup" aria-label="Colour theme" sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+            <Typography variant="subtitle1" fontWeight={600}>{t('Language')}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                {isOwnProfile
+                    ? t('Language of the menus, labels and list options for you.')
+                    : t('Language used by {recordName}.', { recordName })}
+            </Typography>
+            <TextField
+                select
+                size="small"
+                value={selectedLanguage}
+                onChange={handleLanguage}
+                disabled={!canChange || saving}
+                slotProps={{ select: { displayEmpty: true }, htmlInput: { 'aria-label': t('Language') } }}
+                sx={{ minWidth: 260, mb: 4 }}
+            >
+                <MenuItem value="">{t('System language ({language})', { language: systemLanguageName })}</MenuItem>
+                {languages.map(({ code, name }) => <MenuItem key={code} value={code}>{name}</MenuItem>)}
+            </TextField>
+
+            <Typography variant="subtitle1" fontWeight={600}>{t('Colour theme')}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                {isOwnProfile
+                    ? t('Choose how Rapadura CRM looks for you. The change applies straight away and is saved to your profile.')
+                    : t('Theme used by {recordName}.', { recordName })}
+            </Typography>
+
+            <Box role="radiogroup" aria-label={t('Colour theme')} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
                 {THEME_OPTIONS.map(({ mode: optionMode, label, description, Icon, preview }) => {
                     const isSelected = selectedMode === optionMode;
                     return (

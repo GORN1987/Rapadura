@@ -3,6 +3,7 @@ import { Button, CircularProgress, ListItemText, Menu, MenuItem, Tooltip } from 
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { exportModuleCsv, getExportableColumns } from '../../utils/moduleCsvExport';
 import { useDialogs } from '../../../../components/ui/dialogs/DialogProvider';
+import { t } from '../../../../i18n';
 
 /**
  * "Export CSV" menu of a module list: every record matching the current filters,
@@ -15,7 +16,7 @@ export default function ExportCsvButton({ tableName, visibleColumns, allColumns,
 
     const visibleCount = getExportableColumns(visibleColumns).length;
     const allCount = getExportableColumns(allColumns).length;
-    const recordLabel = `${rows.length} record${rows.length === 1 ? '' : 's'}`;
+    const recordLabel = rows.length === 1 ? t('{count} record', { count: rows.length }) : t('{count} records', { count: rows.length });
 
     const handleExport = async (columns) => {
         setAnchor(null);
@@ -24,7 +25,7 @@ export default function ExportCsvButton({ tableName, visibleColumns, allColumns,
             await exportModuleCsv({ tableName, columns, rows });
         } catch (err) {
             console.error('CSV export failed:', err);
-            dialogs.alert({ title: 'Export failed', message: 'The CSV export failed. Please try again.', tone: 'error' });
+            dialogs.alert({ title: t('Export failed'), message: t('The CSV export failed. Please try again.'), tone: 'error' });
         } finally {
             setExporting(false);
         }
@@ -40,14 +41,14 @@ export default function ExportCsvButton({ tableName, visibleColumns, allColumns,
             aria-haspopup="menu"
             sx={{ textTransform: 'none', color: 'text.secondary', borderColor: 'divider' }}
         >
-            Export CSV
+            {t('Export CSV')}
         </Button>
     );
 
     return (
         <>
             {rows.length === 0 ? (
-                <Tooltip title="No records to export"><span>{button}</span></Tooltip>
+                <Tooltip title={t('No records to export')}><span>{button}</span></Tooltip>
             ) : button}
             <Menu
                 anchorEl={anchor}
@@ -58,14 +59,14 @@ export default function ExportCsvButton({ tableName, visibleColumns, allColumns,
             >
                 <MenuItem onClick={() => handleExport(visibleColumns)}>
                     <ListItemText
-                        primary="Columns shown in the list"
-                        secondary={`${recordLabel} · ${visibleCount} column${visibleCount === 1 ? '' : 's'}`}
+                        primary={t('Columns shown in the list')}
+                        secondary={visibleCount === 1 ? t('{recordLabel} · {visibleCount} column', { recordLabel, visibleCount }) : t('{recordLabel} · {visibleCount} columns', { recordLabel, visibleCount })}
                     />
                 </MenuItem>
                 <MenuItem onClick={() => handleExport(allColumns)}>
                     <ListItemText
-                        primary="All fields"
-                        secondary={`${recordLabel} · ${allCount} column${allCount === 1 ? '' : 's'}`}
+                        primary={t('All fields')}
+                        secondary={allCount === 1 ? t('{recordLabel} · {allCount} column', { recordLabel, allCount }) : t('{recordLabel} · {allCount} columns', { recordLabel, allCount })}
                     />
                 </MenuItem>
             </Menu>

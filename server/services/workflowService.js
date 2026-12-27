@@ -9,6 +9,7 @@ const ollamaService = require('./ollamaService');
 const engine = require('./workflowEngine');
 const workflowAi = require('./workflowAi');
 const workflowRunService = require('./workflowRunService');
+const { fieldLabel, listItemLabel, moduleLabel, t } = require('../i18n');
 
 /*
  * Workflows: graphs an admin draws in the Workflow Designer (Admin › Workflows) for a module. When a
@@ -147,7 +148,7 @@ class WorkflowService {
             ? await executeQuery(`SELECT * FROM \`${TABLE}\` WHERE module_name = ? ORDER BY name`, [moduleName])
             : await executeQuery(`SELECT * FROM \`${TABLE}\` ORDER BY module_name, name`);
         const modules = await executeQuery('SELECT table_name, display_name FROM registry_modules');
-        const names = new Map(modules.map((module) => [module.table_name, module.display_name]));
+        const names = new Map(modules.map((module) => [module.table_name, moduleLabel(module.table_name, module.display_name)]));
         const counts = await executeQuery(
             `SELECT workflow_id, COUNT(*) AS waiting FROM \`${QUEUE_TABLE}\` WHERE status IN ('pending', 'running') GROUP BY workflow_id`
         );
@@ -175,9 +176,9 @@ class WorkflowService {
      * outbound email accounts.
      */
     async getModuleMeta(moduleName) {
-        if (!IDENTIFIER.test(moduleName || '')) fail('Invalid module.');
+        if (!IDENTIFIER.test(moduleName || '')) fail(t('Invalid module.'));
         const [module] = await executeQuery('SELECT table_name, display_name FROM registry_modules WHERE table_name = ?', [moduleName]);
-        if (!module) fail('Module not found.', 404);
+        if (!module) fail(t('Module not found.'), 404);
 
         const rows = await executeQuery(
             'SELECT field_name, field_type, related_table, list_id FROM registry_module_fields WHERE module_table_name = ? ORDER BY field_name',
@@ -186,9 +187,12 @@ class WorkflowService {
         const items = await valueListService.getItems(rows.filter((row) => row.field_type === 'LIST').map((row) => row.list_id));
         const fields = rows.map((row) => ({
             name: row.field_name,
+            label: fieldLabel(moduleName, row.field_name),
             type: row.field_type,
             relatedTable: row.related_table || null,
-            options: row.field_type === 'LIST' ? (items.get(row.list_id) || []) : null,
+            options: row.field_type === 'LIST'
+                ? (items.get(row.list_id) || []).map((item) => ({ ...item, label: listItemLabel(row.list_id, item.key, item.label) }))
+                : null,
             settable: !UNSETTABLE_TYPES.includes(row.field_type) && !['date_entered', 'date_modified'].includes(row.field_name)
         }));
 
@@ -200,7 +204,7 @@ class WorkflowService {
         }
 
         return {
-            module: { tableName: module.table_name, displayName: module.display_name },
+            module: { tableName: module.table_name, displayName: moduleLabel(module.table_name, module.display_name) },
             fields,
             emailAccounts,
             operators: Object.entries(engine.OPERATORS).map(([value, { label, needsValue }]) => ({ value, label, needsValue })),
@@ -242,14 +246,14 @@ class WorkflowService {
 
     async validatePayload(body = {}, existing = null) {
         const name = String(body.name ?? existing?.name ?? '').trim();
-        if (!name) fail('Enter a name for the workflow.');
-        if (name.length > MAX_NAME_LENGTH) fail(`The name can have at most ${MAX_NAME_LENGTH} characters.`);
+        if (!name) fail(t('Enter a name for the workflow.'));
+        if (name.length > MAX_NAME_LENGTH) fail(t('The name can have at most {maxNameLength} characters.', { maxNameLength: MAX_NAME_LENGTH }));
 
         const moduleName = String(body.module_name ?? existing?.module_name ?? '');
-        if (!IDENTIFIER.test(moduleName)) fail('Choose the module of the workflow.');
-        if (existing && moduleName !== existing.module_name) fail("A workflow's module can't be changed.");
+        if (!IDENTIFIER.test(moduleName)) fail(t('Choose the module of the workflow.'));
+        if (existing && moduleName !== existing.module_name) fail(t('A workflow\'s module can\'t be changed.'));
         const fieldRows = await executeQuery('SELECT field_name, field_type FROM registry_module_fields WHERE module_table_name = ?', [moduleName]);
-        if (!fieldRows.length) fail('Module not found.', 404);
+        if (!fieldRows.length) fail(t('Module not found.'), 404);
 
         const definition = engine.sanitizeDefinition(
             body.definition ?? existing?.definition ?? { nodes: [], edges: [] },
@@ -259,7 +263,7 @@ class WorkflowService {
         const types = new Map(fieldRows.map((row) => [row.field_name.toLowerCase(), row.field_type]));
         for (const node of definition.nodes.filter((item) => item.type === 'ai_prompt')) {
             const bad = node.config.outputs.find((output) => !workflowAi.OUTPUT_TYPES.includes(types.get(output.field.toLowerCase())));
-            if (bad) fail(`The AI can't fill the field "${bad.field}" (${types.get(bad.field.toLowerCase())} fields aren't supported).`);
+            if (bad) fail(t('The AI can\'t fill the field "{field}" ({types} fields aren\'t supported).', { field: bad.field, types: types.get(bad.field.toLowerCase()) }));
         }
 
         return {
@@ -283,7 +287,7 @@ class WorkflowService {
 
     async update(id, body) {
         const existing = await this.get(id);
-        if (!existing) fail('Workflow not found.', 404);
+        if (!existing) fail(t('Workflow not found.'), 404);
         const payload = await this.validatePayload(body, existing);
         await executeQuery(
             `UPDATE \`${TABLE}\` SET name = ?, description = ?, enabled = ?, definition = ? WHERE id = ?`,
@@ -294,10 +298,10 @@ class WorkflowService {
 
     async remove(id) {
         const existing = await this.get(id);
-        if (!existing) fail('Workflow not found.', 404);
+        if (!existing) fail(t('Workflow not found.'), 404);
         const queued = await executeQuery(`SELECT run_id FROM \`${QUEUE_TABLE}\` WHERE workflow_id = ?`, [id]);
         await executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE workflow_id = ?`, [id]);
-        await workflowRunService.closeOrphaned(queued.map((row) => row.run_id), 'The workflow was deleted.');
+        await workflowRunService.closeOrphaned(queued.map((row) => row.run_id), t('The workflow was deleted.'));
         await executeQuery(`DELETE FROM \`${TABLE}\` WHERE id = ?`, [id]);
         this.cache.delete(existing.module_name);
     }
@@ -355,7 +359,7 @@ class WorkflowService {
                     severity: 'warning',
                     display: 'toast',
                     title: '',
-                    message: `The record was saved, but the workflow "${workflow.name}" failed: ${err.message}`
+                    message: t('The record was saved, but the workflow "{name}" failed: {message}', { name: workflow.name, message: err.message })
                 });
             }
         }
@@ -399,8 +403,8 @@ class WorkflowService {
             if (engine.QUEUED_TYPES.includes(step.type)) {
                 const runAt = await this.enqueue(workflow, step, context, startIds, tracker);
                 tracker?.step(step, 'waiting', step.type === 'timer'
-                    ? `Waiting until ${runAt.toISOString()}`
-                    : 'AI job added to the queue');
+                    ? t('Waiting until {runAt}', { runAt: runAt.toISOString() })
+                    : t('AI job added to the queue'));
             } else {
                 try {
                     const detail = await this.runStep(step, workflow, context, messages);
@@ -431,30 +435,30 @@ class WorkflowService {
         const config = step.config || {};
         switch (step.type) {
             case 'start':
-                return context.event === 'create' ? 'Started by the creation of the record' : 'Started by an update of the record';
+                return context.event === 'create' ? t('Started by the creation of the record') : t('Started by an update of the record');
             case 'change_fields': {
                 const data = await this.changeFields(config, context);
-                return describeValues(data) || 'Nothing to change';
+                return describeValues(data) || t('Nothing to change');
             }
             case 'send_email': {
                 const values = await this.renderContext(context, config.to, config.cc, config.subject, config.body);
                 const to = this.sendEmail(config, workflow, context, values);
-                return to ? `Email "${engine.renderTemplate(config.subject, values)}" to ${to} handed to the mail server` : 'No recipient: not sent';
+                return to ? t('Email "{engine}" to {to} handed to the mail server', { engine: engine.renderTemplate(config.subject, values), to }) : t('No recipient: not sent');
             }
             case 'show_message': {
                 const values = await this.renderContext(context, config.title, config.message);
                 const message = engine.renderTemplate(config.message, values);
-                if (!message.trim()) return 'Empty message: nothing shown';
+                if (!message.trim()) return t('Empty message: nothing shown');
                 messages.push({
                     severity: config.severity || 'info',
                     display: config.display || 'toast',
                     title: engine.renderTemplate(config.title, values),
                     message
                 });
-                return `${context.background ? 'Sent as a notification' : 'Shown to the user'}: ${message}`;
+                return `${context.background ? t('Sent as a notification') : t('Shown to the user')}: ${message}`;
             }
             case 'stop':
-                return 'End of the branch';
+                return t('End of the branch');
             default:
                 return '';
         }
@@ -535,13 +539,13 @@ class WorkflowService {
     async cancelQueueItem(itemId, user = null) {
         const [item] = await executeQuery(`SELECT run_id FROM \`${QUEUE_TABLE}\` WHERE id = ?`, [itemId]);
         const result = await executeQuery(`DELETE FROM \`${QUEUE_TABLE}\` WHERE id = ? AND status <> 'running'`, [itemId]);
-        if (!result.affectedRows) fail('This item is running or no longer in the queue.', 404);
-        await workflowRunService.closeOrphaned([item?.run_id], `Cancelled by ${user?.email || 'an administrator'}.`);
+        if (!result.affectedRows) fail(t('This item is running or no longer in the queue.'), 404);
+        await workflowRunService.closeOrphaned([item?.run_id], t('Cancelled by {email}.', { email: user?.email || t('an administrator') }));
     }
 
     // The workflow runs of a record (Actions › Workflow Processes): { inProgress, finished }
     async listRecordRuns(moduleName, recordId) {
-        if (!IDENTIFIER.test(moduleName || '')) fail('Invalid module.');
+        if (!IDENTIFIER.test(moduleName || '')) fail(t('Invalid module.'));
         const workflows = await executeQuery(`SELECT id, definition FROM \`${TABLE}\` WHERE module_name = ?`, [moduleName]);
         const nodes = new Map(workflows.map((row) => [row.id, parseDefinition(row.definition).nodes || []]));
         const labelOfStep = (workflowId, nodeId) => workflowRunService.labelOf((nodes.get(workflowId) || []).find((node) => node.id === nodeId));
@@ -554,7 +558,7 @@ class WorkflowService {
             `UPDATE \`${QUEUE_TABLE}\` SET run_at = ?, status = 'pending', attempts = 0, last_error = NULL WHERE id = ? AND status IN ('pending', 'failed')`,
             [new Date(), itemId]
         );
-        if (!result.affectedRows) fail('This item is running or no longer in the queue.', 404);
+        if (!result.affectedRows) fail(t('This item is running or no longer in the queue.'), 404);
     }
 
     // Items claimed by a server that stopped before finishing them go back to the queue
@@ -603,24 +607,24 @@ class WorkflowService {
                 tracker?.note(reason, 'skipped');
                 await tracker?.finish('cancelled');
             };
-            if (!workflow) return await stopWith('The workflow was deleted.');
-            if (!workflow.enabled) return await stopWith('The workflow was disabled: stopped.');
-            if (!node) return await stopWith('The step was removed from the workflow: stopped.');
+            if (!workflow) return await stopWith(t('The workflow was deleted.'));
+            if (!workflow.enabled) return await stopWith(t('The workflow was disabled: stopped.'));
+            if (!node) return await stopWith(t('The step was removed from the workflow: stopped.'));
 
             // eslint-disable-next-line global-require
             const moduleService = require('./moduleService');
             const record = await moduleService.getRecordRow(item.module_name, item.record_id);
-            if (!record) return await stopWith('The record was deleted.');
+            if (!record) return await stopWith(t('The record was deleted.'));
 
             const startIds = parseJson(item.start_ids, []);
             if (node.type === 'timer') {
                 if (node.config?.recheck && !engine.startStillHolds(workflow.definition, startIds, record)) {
                     await done();
-                    tracker?.step(node, 'skipped', 'Time is up, but the record no longer meets the start conditions: stopped.');
+                    tracker?.step(node, 'skipped', t('Time is up, but the record no longer meets the start conditions: stopped.'));
                     await tracker?.finish('stopped');
                     return undefined;
                 }
-                tracker?.step(node, 'done', 'Time is up');
+                tracker?.step(node, 'done', t('Time is up'));
             }
 
             const context = {
@@ -651,8 +655,8 @@ class WorkflowService {
                 [failed ? 'failed' : 'pending', String(err.message || err).slice(0, 2000), new Date(Date.now() + RETRY_DELAY_MS), item.id]
             );
             if (tracker) {
-                if (failed) tracker.fail(new Error(`${workflowRunService.labelOf(node)} failed after ${item.attempts} attempts: ${err.message}`));
-                else tracker.step(node, 'retry', `Attempt ${item.attempts} of ${MAX_ATTEMPTS} failed, trying again in a minute: ${err.message}`);
+                if (failed) tracker.fail(new Error(t('{workflowRunService} failed after {attempts} attempts: {message}', { workflowRunService: workflowRunService.labelOf(node), attempts: item.attempts, message: err.message })));
+                else tracker.step(node, 'retry', t('Attempt {attempts} of {maxAttempts} failed, trying again in a minute: {message}', { attempts: item.attempts, maxAttempts: MAX_ATTEMPTS, message: err.message }));
                 await tracker.finish().catch((logError) => console.error('Failed to log the workflow run:', logError));
             }
             return undefined;
@@ -667,7 +671,7 @@ class WorkflowService {
     async askAi(config, context, { fallback = false } = {}) {
         const fields = await this.getFieldInfo(context.tableName);
         const targets = workflowAi.usableTargets(config.outputs, fields);
-        if (!targets.length) fail('Choose the fields the AI answer goes to.');
+        if (!targets.length) fail(t('Choose the fields the AI answer goes to.'));
 
         const values = await this.renderContext(context, config.prompt, ...targets.map((target) => target.default));
         const renderDefault = (text) => engine.renderTemplate(text, values);
@@ -678,7 +682,7 @@ class WorkflowService {
         try {
             const settings = await aiSettingsService.getSettings();
             const model = config.model || settings.model;
-            if (!settings.ollamaUrl || !model) fail('The AI provider is not set up: choose the Ollama server and model in Admin › AI Search Settings.');
+            if (!settings.ollamaUrl || !model) fail(t('The AI provider is not set up: choose the Ollama server and model in Admin › AI Search Settings.'));
             answer = await ollamaService.chatJson(settings.ollamaUrl, {
                 model,
                 system: workflowAi.SYSTEM_PROMPT,
@@ -706,9 +710,9 @@ class WorkflowService {
             const value = result.values[outcome.field];
             if (outcome.source === 'ai') return `${outcome.field} = ${describeValues({ [outcome.field]: value }).split(' = ')[1]} (AI)`;
             if (outcome.source === 'default') return `${outcome.field} = ${describeValues({ [outcome.field]: value }).split(' = ')[1]} (default: ${outcome.reason})`;
-            return `${outcome.field} unchanged (${outcome.reason})`;
+            return t('{field} unchanged ({reason})', { field: outcome.field, reason: outcome.reason });
         }).join('; ');
-        tracker?.step(node, 'done', result.error ? `The AI failed (${result.error}); defaults written: ${summary}` : summary);
+        tracker?.step(node, 'done', result.error ? t('The AI failed ({error}); defaults written: {summary}', { error: result.error, summary }) : summary);
         if (!Object.keys(result.values).length) return;
 
         // eslint-disable-next-line global-require
@@ -723,12 +727,12 @@ class WorkflowService {
 
     // Designer "Test": runs an AI step's settings on a record without writing anything
     async testAiStep(moduleName, recordId, config, user) {
-        if (!IDENTIFIER.test(moduleName || '')) fail('Invalid module.');
-        if (!Number.isInteger(Number(recordId)) || Number(recordId) <= 0) fail('Enter the ID of a record to test with.');
+        if (!IDENTIFIER.test(moduleName || '')) fail(t('Invalid module.'));
+        if (!Number.isInteger(Number(recordId)) || Number(recordId) <= 0) fail(t('Enter the ID of a record to test with.'));
         // eslint-disable-next-line global-require
         const moduleService = require('./moduleService');
         const record = await moduleService.getRecordRow(moduleName, Number(recordId));
-        if (!record) fail(`There is no record #${recordId} in this module.`, 404);
+        if (!record) fail(t('There is no record #{recordId} in this module.', { recordId }), 404);
         const clean = engine.sanitizeDefinition({ nodes: [{ id: 'test', type: 'ai_prompt', config }], edges: [] }).nodes[0].config;
         const context = { event: 'test', tableName: moduleName, recordId: Number(recordId), before: null, after: record, user };
         try {
@@ -736,7 +740,7 @@ class WorkflowService {
             return { prompt, answer, values, outcomes };
         } catch (err) {
             if (err instanceof WorkflowError) throw err;
-            fail(err.message || 'The AI request failed.', 502);
+            fail(err.message || t('The AI request failed.'), 502);
         }
         return null;
     }
@@ -762,7 +766,7 @@ class WorkflowService {
                 type: 'workflow',
                 title: message.title || workflow.name,
                 message: message.message,
-                links: [{ label: 'Open record', path }]
+                links: [{ label: t('Open record'), path }]
             });
         }
     }

@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { executeQuery, SQL } = require('../db');
 const teamService = require('../services/teamService');
 const moduleService = require('../services/moduleService');
+const { isLanguage, t } = require('../i18n');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_session_key';
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
@@ -147,7 +148,7 @@ class AuthController {
         // Several users may list the same address among their emails: exact user name first, then
         // exact email, then email lists; the first of them whose password matches signs in
         const userQuery = `
-            SELECT id, email, display_name, password, profile_picture, is_admin, theme_mode, must_change_password
+            SELECT id, email, display_name, password, profile_picture, is_admin, theme_mode, language, must_change_password
             FROM users
             WHERE user_name = ?
             OR email = ?
@@ -194,7 +195,7 @@ class AuthController {
         const { username = req.body.email, password } = req.body;
 
         if (!username || !password) {
-            return res.status(400).json({ success: false, message: 'Username and password are required.' });
+            return res.status(400).json({ success: false, message: t('Username and password are required.') });
         }
 
         try {
@@ -204,27 +205,27 @@ class AuthController {
                     success: false,
                     rootAdminCreated: true,
                     temporaryPassword,
-                    message: 'The root admin account was created. Sign in with this temporary password, then choose your own.'
+                    message: t('The root admin account was created. Sign in with this temporary password, then choose your own.')
                 });
             }
 
             const session = await this.authenticate(username, password);
             if (!session) {
-                return res.status(401).json({ success: false, message: 'Invalid username or password.' });
+                return res.status(401).json({ success: false, message: t('Invalid username or password.') });
             }
             if (session.passwordChangeRequired) {
                 return res.status(403).json({
                     success: false,
                     passwordChangeRequired: true,
-                    message: 'Your password is temporary. Choose a new password to continue.'
+                    message: t('Your password is temporary. Choose a new password to continue.')
                 });
             }
 
-            return this.sendSession(res, session, 'Authenticated successfully');
+            return this.sendSession(res, session, t('Authenticated successfully'));
 
         } catch (error) {
             console.error('Database Sign-In Routing Error:', error);
-            return res.status(500).json({ success: false, message: 'Internal validation operational exception.' });
+            return res.status(500).json({ success: false, message: t('Internal validation operational exception.') });
         }
     };
 
@@ -234,19 +235,19 @@ class AuthController {
         const { username = req.body.email, password, newPassword } = req.body || {};
 
         if (!username || !password || !newPassword) {
-            return res.status(400).json({ success: false, message: 'Username, current password and new password are required.' });
+            return res.status(400).json({ success: false, message: t('Username, current password and new password are required.') });
         }
         if (String(newPassword).length < 8) {
-            return res.status(400).json({ success: false, message: 'The new password must have at least 8 characters.' });
+            return res.status(400).json({ success: false, message: t('The new password must have at least 8 characters.') });
         }
         if (newPassword === password) {
-            return res.status(400).json({ success: false, message: 'The new password must be different from the current one.' });
+            return res.status(400).json({ success: false, message: t('The new password must be different from the current one.') });
         }
 
         try {
             const current = await this.authenticate(username, password);
             if (!current) {
-                return res.status(401).json({ success: false, message: 'Invalid username or password.' });
+                return res.status(401).json({ success: false, message: t('Invalid username or password.') });
             }
 
             await executeQuery(
@@ -255,22 +256,22 @@ class AuthController {
             );
 
             const session = await this.authenticate(username, newPassword);
-            return this.sendSession(res, session, 'Password changed');
+            return this.sendSession(res, session, t('Password changed'));
         } catch (error) {
             console.error('Password change failure:', error);
-            return res.status(500).json({ success: false, message: 'Failed to change the password.' });
+            return res.status(500).json({ success: false, message: t('Failed to change the password.') });
         }
     };
 
     // Session check: token claims plus the profile shown in the app header (name, Google photo)
     verify = async (req, res) => {
         if (!req.user.id) {
-            return res.json({ success: true, user: { ...req.user, display_name: 'System Admin' } });
+            return res.json({ success: true, user: { ...req.user, display_name: t('System Admin') } });
         }
 
         try {
             const rows = await executeQuery(
-                'SELECT id, email, display_name, first_name, last_name, profile_picture, theme_mode FROM users WHERE id = ?',
+                'SELECT id, email, display_name, first_name, last_name, profile_picture, theme_mode, language FROM users WHERE id = ?',
                 [req.user.id]
             );
             return res.json({ success: true, user: { ...rows[0], ...req.user } });
@@ -280,21 +281,28 @@ class AuthController {
         }
     };
 
-    // PUT /auth/preferences { themeMode: 'dark' | 'light', userId? } — display preferences of the signed-in
+    // PUT /auth/preferences { themeMode?: 'dark' | 'light', language?: 'en' | 'es' | 'pt' | null, userId? } — display
+    // preferences to change (language null = follow the system language) of the signed-in
     // user, or (admins only) of the user `userId`
     updatePreferences = async (req, res) => {
-        const { themeMode, userId } = req.body || {};
-        if (!['dark', 'light'].includes(themeMode)) {
-            return res.status(400).json({ success: false, message: 'Theme must be "dark" or "light".' });
+        const { themeMode, language, userId } = req.body || {};
+        if (themeMode === undefined && language === undefined) {
+            return res.status(400).json({ success: false, message: t('No preference to save.') });
+        }
+        if (language !== undefined && language !== null && !isLanguage(language)) {
+            return res.status(400).json({ success: false, message: t('Unknown language.') });
+        }
+        if (themeMode !== undefined && !['dark', 'light'].includes(themeMode)) {
+            return res.status(400).json({ success: false, message: t('Theme must be "dark" or "light".') });
         }
 
         const isOtherUser = userId !== undefined && userId !== null && String(userId) !== String(req.user.id);
         if (isOtherUser) {
             if (!teamService.isAdminUser(req.user)) {
-                return res.status(403).json({ success: false, message: "Only admins can change another user's theme." });
+                return res.status(403).json({ success: false, message: t('Only admins can change another user\'s preferences.') });
             }
             if (!Number.isInteger(Number(userId)) || Number(userId) <= 0) {
-                return res.status(400).json({ success: false, message: 'Invalid user.' });
+                return res.status(400).json({ success: false, message: t('Invalid user.') });
             }
         } else if (!req.user.id) {
             // The built-in system admin login has no user record: its choice only lives in the browser
@@ -303,12 +311,19 @@ class AuthController {
 
         try {
             const targetId = isOtherUser ? Number(userId) : req.user.id;
-            const result = await executeQuery('UPDATE users SET theme_mode = ? WHERE id = ?', [themeMode, targetId]);
-            if (!result.affectedRows) return res.status(404).json({ success: false, message: 'User not found.' });
+            const changes = [
+                ...(themeMode !== undefined ? [['theme_mode', themeMode]] : []),
+                ...(language !== undefined ? [['language', language]] : [])
+            ];
+            const result = await executeQuery(
+                `UPDATE users SET ${changes.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ?`,
+                [...changes.map(([, value]) => value), targetId]
+            );
+            if (!result.affectedRows) return res.status(404).json({ success: false, message: t('User not found.') });
             return res.json({ success: true, stored: true });
         } catch (error) {
             console.error('Saving user preferences failed:', error);
-            return res.status(500).json({ success: false, message: 'Failed to save preferences.' });
+            return res.status(500).json({ success: false, message: t('Failed to save preferences.') });
         }
     };
 
@@ -319,7 +334,7 @@ class AuthController {
             sameSite: 'lax',
             path: '/' // Must match the cookie path set on login
         });
-        return res.status(200).json({ success: true, message: 'Logged out cleanly.' });
+        return res.status(200).json({ success: true, message: t('Logged out cleanly.') });
     }
 
     // Google sign-in: only registered users can sign in. The Google account is matched to a user by its
@@ -328,7 +343,7 @@ class AuthController {
         const { token } = req.body;
 
         if (!token) {
-            return res.status(400).json({ success: false, message: 'Google Token ID is required.' });
+            return res.status(400).json({ success: false, message: t('Google Token ID is required.') });
         }
 
         let payload;
@@ -340,7 +355,7 @@ class AuthController {
             payload = ticket.getPayload();
         } catch (error) {
             console.error('Google SSO Error:', error);
-            return res.status(401).json({ success: false, message: 'Invalid Google signature validation payload.' });
+            return res.status(401).json({ success: false, message: t('Invalid Google signature validation payload.') });
         }
 
         try {
@@ -352,7 +367,7 @@ class AuthController {
             // Email matching only trusts addresses Google has verified
             const matchEmail = Boolean(emailVerified && cleanEmail);
             const userQuery = `
-                SELECT id, google_id, email, display_name, profile_picture, is_admin, theme_mode
+                SELECT id, google_id, email, display_name, profile_picture, is_admin, theme_mode, language
                 FROM users
                 WHERE google_id = ?
                 ${matchEmail ? `OR email = ? OR ${SQL.inList('?', 'email')}` : ''}
@@ -366,7 +381,7 @@ class AuthController {
             if (!dbUser) {
                 return res.status(403).json({
                     success: false,
-                    message: `No user is registered with ${cleanEmail || 'this Google account'}. Ask an administrator to add you.`
+                    message: t('No user is registered with {cleanEmail}. Ask an administrator to add you.', { cleanEmail: cleanEmail || t('this Google account') })
                 });
             }
 
@@ -387,11 +402,11 @@ class AuthController {
             return this.sendSession(
                 res,
                 { claims: this.buildClaims(user, permissions), user: { ...user, permissions } },
-                'Google login successful'
+                t('Google login successful')
             );
         } catch (error) {
             console.error('Google SSO user lookup failure:', error);
-            return res.status(500).json({ success: false, message: 'Google sign-in failed.' });
+            return res.status(500).json({ success: false, message: t('Google sign-in failed.') });
         }
     };
 }

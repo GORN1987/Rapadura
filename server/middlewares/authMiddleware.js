@@ -1,5 +1,6 @@
 // middlewares/authMiddleware.js
 const jwt = require('jsonwebtoken');
+const { t } = require('../i18n');
 
 // Ensure fallback secret matches AuthController.js exactly
 const JWT_SECRET = process.env.JWT_SECRET || 'your_super_secret_session_key';
@@ -15,7 +16,7 @@ const verifyToken = (req, res, next) => {
     }
 
     if (!token) {
-        return res.status(401).json({ success: false, message: 'Access Token Missing' });
+        return res.status(401).json({ success: false, message: t('Access Token Missing') });
     }
 
     try {
@@ -32,7 +33,7 @@ const verifyToken = (req, res, next) => {
         next();
     } catch (error) {
         console.error('JWT Verification Error:', error.message);
-        return res.status(403).json({ success: false, message: 'Invalid or expired token.' });
+        return res.status(403).json({ success: false, message: t('Invalid or expired token.') });
     }
 };
 

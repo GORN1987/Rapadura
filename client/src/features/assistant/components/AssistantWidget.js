@@ -17,14 +17,15 @@ import AssistantAvatar from './AssistantAvatar';
 import { fetchAssistant, sendAssistantTurn } from '../api/assistantApi';
 import { useCurrentUser } from '../../auth/CurrentUserContext';
 import useVisualViewport from '../../../hooks/useVisualViewport';
+import { t } from '../../../i18n';
 
 // Phones, upright or on their side: the chat takes the whole screen
 const FULL_SCREEN_QUERY = '(max-width:599.95px), (max-height:500px)';
 
-const EXAMPLES = [
-    'Which modules can I use?',
-    'Find the contacts whose name contains "Silva"',
-    'Create an account named Acme Ltd'
+const getExamples = () => [
+    t('Which modules can I use?'),
+    t('Find the contacts whose name contains "Silva"'),
+    t('Create an account named Acme Ltd')
 ];
 
 // The conversation survives page changes and reloads in this tab, per user
@@ -74,7 +75,7 @@ function LogEntry({ item, name, avatar, onNavigate, linkPages }) {
                 {item.path && (item.kind === 'done' || linkPages) && (
                     <>
                         {' · '}
-                        <Link component={RouterLink} to={item.path} onClick={onNavigate} sx={linkPages ? { display: 'inline-block', py: 0.5 } : undefined}>open</Link>
+                        <Link component={RouterLink} to={item.path} onClick={onNavigate} sx={linkPages ? { display: 'inline-block', py: 0.5 } : undefined}>{t('open')}</Link>
                     </>
                 )}
             </Typography>
@@ -145,7 +146,7 @@ export default function AssistantWidget() {
         const controller = new AbortController();
         abortRef.current = controller;
         setBusy(true);
-        setStatus('Thinking…');
+        setStatus(t('Thinking…'));
         setConversation((c) => ({ ...c, pending: null, log: firstLog ? [...c.log, firstLog] : c.log }));
         try {
             await sendAssistantTurn(body, (event) => {
@@ -165,8 +166,8 @@ export default function AssistantWidget() {
                 }
             }, controller.signal);
         } catch (err) {
-            if (!controller.signal.aborted) addLog(entry('error', err.message || 'Could not reach the assistant.'));
-            else addLog(entry('declined', 'Stopped'));
+            if (!controller.signal.aborted) addLog(entry('error', err.message || t('Could not reach the assistant.')));
+            else addLog(entry('declined', t('Stopped')));
         } finally {
             setBusy(false);
             setStatus('');
@@ -183,7 +184,7 @@ export default function AssistantWidget() {
 
     const decide = (decision) => {
         if (busy) return;
-        run({ messages: conversation.messages, decision }, decision === 'decline' ? entry('declined', `Cancelled: ${conversation.pending?.text}`) : null);
+        run({ messages: conversation.messages, decision }, decision === 'decline' ? entry('declined', t('Cancelled: {text}', { text: conversation.pending?.text })) : null);
     };
 
     const reset = () => {
@@ -225,26 +226,25 @@ export default function AssistantWidget() {
                         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                             <Typography variant="subtitle1" fontWeight={700} noWrap>{name}</Typography>
                             <Typography variant="caption" color="text.secondary" noWrap component="div">
-                                Acts in the app with your permissions
+                                {t('Acts in the app with your permissions')}
                             </Typography>
                         </Box>
-                        <Tooltip title="New conversation">
-                            <span><IconButton size="small" aria-label="New conversation" sx={buttonSize} onClick={reset} disabled={!log.length && !busy}><RestartAltIcon /></IconButton></span>
+                        <Tooltip title={t('New conversation')}>
+                            <span><IconButton size="small" aria-label={t('New conversation')} sx={buttonSize} onClick={reset} disabled={!log.length && !busy}><RestartAltIcon /></IconButton></span>
                         </Tooltip>
-                        <IconButton size="small" aria-label="Close" sx={buttonSize} onClick={() => setOpen(false)}><CloseIcon /></IconButton>
+                        <IconButton size="small" aria-label={t('Close')} sx={buttonSize} onClick={() => setOpen(false)}><CloseIcon /></IconButton>
                     </Stack>
 
                     <Stack spacing={1.25} sx={{ flexGrow: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', p: { xs: 1.5, sm: 2 } }}>
                         {!log.length && (
                             <Box sx={{ textAlign: 'center', py: 2 }}>
                                 <AssistantAvatar value={avatar} name={name} size={64} sx={{ mx: 'auto', mb: 1.5 }} />
-                                <Typography variant="subtitle1" fontWeight={700}>Hi! I'm {name}.</Typography>
+                                <Typography variant="subtitle1" fontWeight={700}>{t('Hi! I\'m {name}.', { name })}</Typography>
                                 <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                    Ask me to find, create, change or link records. I can do whatever you are allowed to do,
-                                    and I ask before changing anything.
+                                    {t('Ask me to find, create, change or link records. I can do whatever you are allowed to do, and I ask before changing anything.')}
                                 </Typography>
                                 <Stack spacing={1} sx={{ alignItems: 'center' }}>
-                                    {EXAMPLES.map((example) => (
+                                    {getExamples().map((example) => (
                                         <Chip key={example} label={example} variant="outlined" onClick={() => send(example)}
                                             sx={{ maxWidth: '100%', height: 'auto', minHeight: fullScreen ? 40 : 32, borderRadius: 5, '& .MuiChip-label': { whiteSpace: 'normal', py: 0.5 } }}
                                         />
@@ -262,16 +262,16 @@ export default function AssistantWidget() {
                                 <Stack direction="row" spacing={1} alignItems="flex-start">
                                     <WarningAmberIcon color="warning" fontSize="small" sx={{ mt: '2px' }} />
                                     <Box>
-                                        <Typography variant="body2" fontWeight={700}>Confirm this change?</Typography>
+                                        <Typography variant="body2" fontWeight={700}>{t('Confirm this change?')}</Typography>
                                         <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{pending.text}</Typography>
                                     </Box>
                                 </Stack>
                                 <Stack direction="row" spacing={1} sx={{ mt: 1, justifyContent: 'flex-end' }}>
                                     <Button size={fullScreen ? 'medium' : 'small'} color="inherit" startIcon={<BlockIcon />} onClick={() => decide('decline')} sx={{ textTransform: 'none' }}>
-                                        Cancel
+                                        {t('Cancel')}
                                     </Button>
                                     <Button size={fullScreen ? 'medium' : 'small'} variant="contained" color="success" startIcon={<CheckIcon />} onClick={() => decide('approve')} sx={{ textTransform: 'none' }}>
-                                        Confirm
+                                        {t('Confirm')}
                                     </Button>
                                 </Stack>
                             </Paper>
@@ -299,7 +299,7 @@ export default function AssistantWidget() {
                             fullWidth
                             multiline
                             maxRows={4}
-                            placeholder={pending ? (fullScreen ? 'Or ask something else (cancels)' : 'Or ask something else (cancels the change)') : `Ask ${name}…`}
+                            placeholder={pending ? (fullScreen ? t('Or ask something else (cancels)') : t('Or ask something else (cancels the change)')) : t('Ask {name}…', { name })}
                             value={input}
                             onChange={(e) => setInput(e.target.value)}
                             onKeyDown={(e) => {
@@ -311,11 +311,11 @@ export default function AssistantWidget() {
                             sx={fullScreen ? { '& textarea': { fontSize: 16 } } : undefined}
                         />
                         {busy ? (
-                            <Tooltip title="Stop">
-                                <IconButton color="inherit" aria-label="Stop" sx={buttonSize} onClick={() => abortRef.current?.abort()}><StopIcon /></IconButton>
+                            <Tooltip title={t('Stop')}>
+                                <IconButton color="inherit" aria-label={t('Stop')} sx={buttonSize} onClick={() => abortRef.current?.abort()}><StopIcon /></IconButton>
                             </Tooltip>
                         ) : (
-                            <IconButton type="submit" color="primary" sx={buttonSize} disabled={!input.trim()} aria-label="Send"><SendIcon /></IconButton>
+                            <IconButton type="submit" color="primary" sx={buttonSize} disabled={!input.trim()} aria-label={t('Send')}><SendIcon /></IconButton>
                         )}
                     </Box>
                 </Paper>
@@ -325,7 +325,7 @@ export default function AssistantWidget() {
             {!(open && fullScreen) && <Tooltip title={open ? '' : name} placement="left">
                 <ButtonBase
                     onClick={() => setOpen((o) => !o)}
-                    aria-label={open ? `Close ${name}` : `Open ${name}`}
+                    aria-label={open ? t('Close {name}', { name }) : t('Open {name}', { name })}
                     sx={{
                         position: 'fixed',
                         // Phones: under the slide-out menu

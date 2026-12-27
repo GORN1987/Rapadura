@@ -1,5 +1,7 @@
 const { executeQuery } = require('../db');
 const { SYSTEM_FIELDS } = require('./systemFields');
+const translationService = require('./translationService');
+const { fieldLabel, moduleLabel, t } = require('../i18n');
 
 /*
  * Value lists: named sets of { key, label } items managed in the admin area. A LIST field
@@ -24,28 +26,28 @@ const fail = (message, status) => { throw new ValueListError(message, status); }
 
 const toId = (value) => {
     const id = Number(value);
-    if (!Number.isInteger(id) || id <= 0) fail('Invalid list id.');
+    if (!Number.isInteger(id) || id <= 0) fail(t('Invalid list id.'));
     return id;
 };
 
 const normalizeName = (name) => {
     const clean = String(name ?? '').trim();
-    if (!clean) fail('Enter a list name.');
-    if (clean.length > MAX_NAME_LENGTH) fail(`List names can't exceed ${MAX_NAME_LENGTH} characters.`);
+    if (!clean) fail(t('Enter a list name.'));
+    if (clean.length > MAX_NAME_LENGTH) fail(t('List names can\'t exceed {maxNameLength} characters.', { maxNameLength: MAX_NAME_LENGTH }));
     return clean;
 };
 
 // Items keep the order they are sent in; keys are unique within the list
 const normalizeItems = (items) => {
-    if (!Array.isArray(items)) fail('List items must be an array.');
+    if (!Array.isArray(items)) fail(t('List items must be an array.'));
     const seen = new Set();
     return items.map((item, index) => {
         const key = String(item?.key ?? '').trim();
         const label = String(item?.label ?? '').trim() || key;
-        if (!key) fail(`Item ${index + 1} needs an ID.`);
-        if (key.length > MAX_KEY_LENGTH) fail(`Item IDs can't exceed ${MAX_KEY_LENGTH} characters ("${key}").`);
-        if (label.length > MAX_LABEL_LENGTH) fail(`Item values can't exceed ${MAX_LABEL_LENGTH} characters.`);
-        if (seen.has(key.toLowerCase())) fail(`The ID "${key}" is used by more than one item.`);
+        if (!key) fail(t('Item {index} needs an ID.', { index: index + 1 }));
+        if (key.length > MAX_KEY_LENGTH) fail(t('Item IDs can\'t exceed {maxKeyLength} characters ("{key}").', { maxKeyLength: MAX_KEY_LENGTH, key }));
+        if (label.length > MAX_LABEL_LENGTH) fail(t('Item values can\'t exceed {maxLabelLength} characters.', { maxLabelLength: MAX_LABEL_LENGTH }));
+        if (seen.has(key.toLowerCase())) fail(t('The ID "{key}" is used by more than one item.', { key }));
         seen.add(key.toLowerCase());
         return { key, label };
     });
@@ -126,7 +128,11 @@ class ValueListService {
         );
         rows.forEach(({ list_id: listId, ...use }) => {
             if (!result.has(listId)) result.set(listId, []);
-            result.get(listId).push(use);
+            result.get(listId).push({
+                ...use,
+                moduleName: moduleLabel(use.module, use.moduleName),
+                fieldName: fieldLabel(use.module, use.field)
+            });
         });
         return result;
     }
@@ -147,7 +153,7 @@ class ValueListService {
     // item shows its raw key until the record is changed.
     async update(id, { name, description, items = [] } = {}) {
         const listId = toId(id);
-        if (!(await this.exists(listId))) fail('List not found.', 404);
+        if (!(await this.exists(listId))) fail(t('List not found.'), 404);
         const cleanName = normalizeName(name);
         const cleanItems = normalizeItems(items);
         await this.assertNameFree(cleanName, listId);
@@ -163,14 +169,15 @@ class ValueListService {
         const usage = (await this.getUsage([listId])).get(listId) || [];
         if (usage.length) {
             const names = usage.map((use) => `${use.moduleName || use.module}.${use.field}`).join(', ');
-            fail(`This list is used by ${names}. Change those fields before deleting it.`, 409);
+            fail(t('This list is used by {names}. Change those fields before deleting it.', { names }), 409);
         }
         await executeQuery(`DELETE FROM \`${LISTS_TABLE}\` WHERE id = ?`, [listId]);
+        await translationService.deleteListCaptions(listId);
     }
 
     async assertNameFree(name, exceptId = 0) {
         const rows = await executeQuery(`SELECT id FROM \`${LISTS_TABLE}\` WHERE name = ? AND id <> ?`, [name, exceptId]);
-        if (rows.length) fail(`A list named "${name}" already exists.`, 409);
+        if (rows.length) fail(t('A list named "{name}" already exists.', { name }), 409);
     }
 
     async replaceItems(listId, items) {

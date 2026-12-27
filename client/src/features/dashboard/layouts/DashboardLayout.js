@@ -31,17 +31,18 @@ import api from '../../../api';
 import { getModuleIcon } from '../../../components/ui/moduleIcons';
 import UserAvatarLink from '../../../components/ui/UserAvatarLink';
 import useIsMobile from '../../../hooks/useIsMobile';
+import { t } from '../../../i18n';
 
 const DRAWER_WIDTH = 260;
 export const COLLAPSED_DRAWER_WIDTH = 72;
 
 const CORE_NAV_ITEMS = [
-    { path: '/dashboard', label: 'Dashboard Analytics', icon: DashboardIcon },
-    { path: '/emails', label: 'Email Core List', icon: EmailIcon },
-    { path: '/documents', label: 'Document AI Search', icon: DocumentSearchIcon },
-    { path: '/users', label: 'User Management', icon: PeopleIcon },
-    { path: '/reports', label: 'Reports', icon: ReportsIcon },
-    { path: '/admin', label: 'Admin Configuration', icon: AdminIcon },
+    { path: '/dashboard', get label() { return t('Dashboard Analytics'); }, icon: DashboardIcon },
+    { path: '/emails', get label() { return t('Email Core List'); }, icon: EmailIcon },
+    { path: '/documents', get label() { return t('Document AI Search'); }, icon: DocumentSearchIcon },
+    { path: '/users', get label() { return t('User Management'); }, icon: PeopleIcon },
+    { path: '/reports', get label() { return t('Reports'); }, icon: ReportsIcon },
+    { path: '/admin', get label() { return t('Admin Configuration'); }, icon: AdminIcon },
 ];
 
 // A nav item stays highlighted on any of its sub-pages (e.g. /admin/modules, /reports/12)
@@ -154,12 +155,12 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: open ? 'space-between' : 'center', px: 2, py: 2.5 }}>
                     {open && (
                         <Typography variant="h6" component="h1" fontWeight="700" sx={{ color: 'sidebar.brand', fontSize: '1.1rem' }}>
-                            Rapadura CRM
+                            {t('Rapadura CRM')}
                         </Typography>
                     )}
                     <IconButton 
                         onClick={toggleDrawer} 
-                        aria-label={isMobile ? 'Close menu' : (open ? 'Collapse sidebar' : 'Expand sidebar')}
+                        aria-label={isMobile ? t('Close menu') : (open ? t('Collapse sidebar') : t('Expand sidebar'))}
                         sx={{ color: 'sidebar.text', '&:hover': { color: 'text.primary' } }}
                     >
                         {open ? <ChevronLeftIcon /> : <MenuIcon />}
@@ -188,7 +189,7 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                                         letterSpacing: '0.05em' 
                                     }}
                                 >
-                                    ACTIVE LIVE MODULES
+                                    {t('ACTIVE LIVE MODULES')}
                                 </Typography>
                             )}
                         
@@ -225,7 +226,7 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                                         <LogoutIcon />
                                     </ListItemIcon>
                                     <ListItemText 
-                                        primary="Sign Out" 
+                                        primary={t('Sign Out')} 
                                         sx={{ opacity: open ? 1 : 0, '& .MuiTypography-root': { fontWeight: '600', fontSize: '0.875rem' } }} 
                                     />
                                 </ListItemButton>
@@ -233,7 +234,7 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                         );
 
                         return open ? logoutButton : (
-                            <Tooltip title="Sign Out" placement="right" arrow>
+                            <Tooltip title={t('Sign Out')} placement="right" arrow>
                                 {logoutButton}
                             </Tooltip>
                         );
@@ -333,7 +334,7 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                             <IconButton
                                 edge="start"
                                 onClick={() => setMenuOpen(true)}
-                                aria-label="Open menu"
+                                aria-label={t('Open menu')}
                                 sx={{ color: 'sidebar.text' }}
                             >
                                 <MenuIcon />
@@ -344,7 +345,7 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                                 noWrap
                                 sx={{ flexGrow: 1, fontWeight: 700, color: 'sidebar.brand' }}
                             >
-                                Rapadura CRM
+                                {t('Rapadura CRM')}
                             </Typography>
                             <UserAvatarLink user={user} />
                         </Toolbar>

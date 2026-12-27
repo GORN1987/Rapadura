@@ -3,6 +3,7 @@ import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogCont
 import CloseIcon from '@mui/icons-material/Close';
 import PrintIcon from '@mui/icons-material/Print';
 import { renderRecordTemplate } from '../../api/moduleRecordsApi';
+import { t } from '../../../../i18n';
 
 // The template is a standalone document: shown in a frame with its own (print-friendly) styles
 const documentHtml = (title, body) => `<!doctype html>
@@ -31,7 +32,7 @@ export default function TemplateViewerDialog({ open, tableName, recordId, templa
         setRendered(null);
         renderRecordTemplate(tableName, recordId, template.id)
             .then((result) => { if (active) setRendered(result); })
-            .catch((err) => { if (active) setError(err.response?.data?.message || 'Failed to load the template.'); })
+            .catch((err) => { if (active) setError(err.response?.data?.message || t('Failed to load the template.')); })
             .finally(() => { if (active) setLoading(false); });
         return () => { active = false; };
     }, [open, tableName, recordId, template]);
@@ -64,7 +65,7 @@ export default function TemplateViewerDialog({ open, tableName, recordId, templa
                 )}
             </DialogContent>
             <DialogActions>
-                <Button onClick={onClose} color="inherit" sx={{ textTransform: 'none' }}>Close</Button>
+                <Button onClick={onClose} color="inherit" sx={{ textTransform: 'none' }}>{t('Close')}</Button>
                 <Button
                     variant="contained"
                     startIcon={<PrintIcon />}
@@ -72,7 +73,7 @@ export default function TemplateViewerDialog({ open, tableName, recordId, templa
                     disabled={!rendered}
                     sx={{ textTransform: 'none', fontWeight: 600 }}
                 >
-                    Print / Save as PDF
+                    {t('Print / Save as PDF')}
                 </Button>
             </DialogActions>
         </Dialog>

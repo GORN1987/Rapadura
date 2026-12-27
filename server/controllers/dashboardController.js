@@ -1,5 +1,6 @@
 const { executeQuery } = require('../db');
 const { STANDARD_DASHLETS } = require('../services/standardLayouts');
+const { t } = require('../i18n');
 
 class DashboardController {
     
@@ -51,7 +52,7 @@ class DashboardController {
             });
         } catch (error) {
             console.error("Error loading dashboards:", error);
-            return res.status(500).json({ success: false, message: "Failed to retrieve dashboards." });
+            return res.status(500).json({ success: false, message: t('Failed to retrieve dashboards.') });
         }
     }
 
@@ -65,7 +66,7 @@ class DashboardController {
                 'UPDATE users SET active_dashboard_id = ? WHERE id = ?',
                 [dashboardId, userId]
             );
-            return res.json({ success: true, message: 'Active dashboard updated.' });
+            return res.json({ success: true, message: t('Active dashboard updated.') });
         } catch (error) {
             console.error('Failed to update active dashboard preference:', error);
             return res.status(500).json({ success: false, message: error.message });
@@ -78,7 +79,7 @@ class DashboardController {
         const { title, dashlets = [] } = req.body;
 
         if (!title) {
-            return res.status(400).json({ success: false, message: 'Dashboard title is required.' });
+            return res.status(400).json({ success: false, message: t('Dashboard title is required.') });
         }
 
         try {
@@ -104,7 +105,7 @@ class DashboardController {
                 'UPDATE user_dashboards SET title = COALESCE(?, title), dashlets_config = ? WHERE id = ? AND user_id = ?',
                 [title, JSON.stringify(dashlets || []), id, userId]
             );
-            return res.json({ success: true, message: 'Dashboard layout updated successfully.' });
+            return res.json({ success: true, message: t('Dashboard layout updated successfully.') });
         } catch (error) {
             console.error('Failed to update dashboard:', error);
             return res.status(500).json({ success: false, message: error.message });

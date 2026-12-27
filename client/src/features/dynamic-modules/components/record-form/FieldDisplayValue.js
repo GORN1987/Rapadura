@@ -10,6 +10,7 @@ import {
     formatDateTime, getListOptionLabel, isBooleanField, isDateField, isEmailField, isEmptyValue, isFileField, isListField,
     isPasswordField, isRelationshipField, isTeamsField
 } from '../../utils/fieldTypes';
+import { t } from '../../../../i18n';
 
 export const TeamChips = ({ teams }) => (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -32,11 +33,11 @@ const RelationshipValue = ({ col, value }) => {
     return (
         <Chip
             icon={<LinkIcon sx={{ fontSize: 16 }} />}
-            label={`${recordLabel || `Record`} · #${value}`}
+            label={`${recordLabel || t('Record')} · #${value}`}
             size="small"
             variant="outlined"
             onClick={col.relatedTable ? openRecord : undefined}
-            title={col.relatedTable ? 'Open linked record' : undefined}
+            title={col.relatedTable ? t('Open linked record') : undefined}
             sx={{ color: 'primary.main', borderColor: 'primary.main', fontWeight: 600, '& .MuiChip-icon': { color: 'primary.main' } }}
         />
     );
@@ -54,7 +55,7 @@ export default function FieldDisplayValue({ col, value }) {
     if (isPasswordField(col)) {
         return (
             <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
-                Hidden
+                {t('Hidden')}
             </Typography>
         );
     }
@@ -62,7 +63,7 @@ export default function FieldDisplayValue({ col, value }) {
     if (isEmptyValue(value)) {
         return (
             <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
-                {isRelationshipField(col) ? 'No linked record' : isFileField(col) ? 'No file' : 'N/A'}
+                {isRelationshipField(col) ? t('No linked record') : isFileField(col) ? t('No file') : t('N/A')}
             </Typography>
         );
     }
@@ -73,7 +74,7 @@ export default function FieldDisplayValue({ col, value }) {
 
     if (isBooleanField(col)) {
         const isTrue = value === true || value === 1 || value === '1' || value === 'true';
-        return <Chip label={isTrue ? 'Yes' : 'No'} size="small" color={isTrue ? 'success' : 'default'} />;
+        return <Chip label={isTrue ? t('Yes') : t('No')} size="small" color={isTrue ? 'success' : 'default'} />;
     }
 
     if (isFileField(col)) return <FileLink value={value} />;

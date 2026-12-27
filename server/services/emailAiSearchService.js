@@ -2,6 +2,7 @@ const { executeQuery } = require('../db');
 const aiSettingsService = require('./aiSettingsService');
 const ollamaService = require('./ollamaService');
 const { normalizeBody, toPlainText } = require('./emailBodyService');
+const { t } = require('../i18n');
 
 /*
  * AI search of the imported emails (unread_emails) through Ollama.
@@ -137,27 +138,27 @@ class EmailAiSearchService {
 
     async getSearchRow(searchId, user) {
         const rows = await executeQuery(`SELECT s.*, ${DURATION_COLUMN} FROM \`${SEARCHES_TABLE}\` s WHERE s.id = ?`, [searchId]);
-        if (!rows.length) fail('Search not found.', 404);
-        if (!user.is_admin && rows[0].user_id !== user.id) fail('Search not found.', 404);
+        if (!rows.length) fail(t('Search not found.'), 404);
+        if (!user.is_admin && rows[0].user_id !== user.id) fail(t('Search not found.'), 404);
         return rows[0];
     }
 
     // Starts a search of every email for `query`; resolves to the new search (running)
     async startSearch(user, query) {
         const text = String(query || '').trim();
-        if (!text) fail('Describe what you are looking for.');
-        if (text.length > MAX_QUERY_LENGTH) fail(`Keep the request under ${MAX_QUERY_LENGTH} characters.`);
+        if (!text) fail(t('Describe what you are looking for.'));
+        if (text.length > MAX_QUERY_LENGTH) fail(t('Keep the request under {maxQueryLength} characters.', { maxQueryLength: MAX_QUERY_LENGTH }));
 
         const settings = await aiSettingsService.getSettings();
         if (!settings.configured) {
-            fail('AI search is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.', 409);
+            fail(t('AI search is not set up yet: an admin must enter the Ollama address and model in Admin → AI Search Settings.'), 409);
         }
 
         const active = await executeQuery(
             `SELECT id FROM \`${SEARCHES_TABLE}\` WHERE user_id = ? AND status = 'running'`,
             [user.id]
         );
-        if (active.length) fail('You already have an AI search running. Wait for it to finish or cancel it.', 409);
+        if (active.length) fail(t('You already have an AI search running. Wait for it to finish or cancel it.'), 409);
 
         const [{ total }] = await executeQuery('SELECT COUNT(*) AS total FROM unread_emails');
         const result = await executeQuery(
@@ -298,10 +299,10 @@ class EmailAiSearchService {
 
                 if (signal.aborted) return finish('cancelled');
                 if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                    return finish('failed', `Stopped after ${MAX_CONSECUTIVE_ERRORS} failures in a row. Last error: ${lastError}`.slice(0, 1000));
+                    return finish('failed', t('Stopped after {maxConsecutiveErrors} failures in a row. Last error: {lastError}', { maxConsecutiveErrors: MAX_CONSECUTIVE_ERRORS, lastError }).slice(0, 1000));
                 }
             }
-            return finish('completed', lastError ? `Some emails could not be evaluated. Last error: ${lastError}`.slice(0, 1000) : null);
+            return finish('completed', lastError ? t('Some emails could not be evaluated. Last error: {lastError}', { lastError }).slice(0, 1000) : null);
         } catch (err) {
             await finish(signal.aborted ? 'cancelled' : 'failed', String(err.message).slice(0, 1000));
             throw err;
@@ -351,9 +352,9 @@ class EmailAiSearchService {
     }
 
     async setFlagStatus(flagId, status, user) {
-        if (!FLAG_STATUSES.includes(status)) fail('Unknown review status.');
+        if (!FLAG_STATUSES.includes(status)) fail(t('Unknown review status.'));
         const rows = await executeQuery(`SELECT search_id FROM \`${FLAGS_TABLE}\` WHERE id = ?`, [flagId]);
-        if (!rows.length) fail('Flag not found.', 404);
+        if (!rows.length) fail(t('Flag not found.'), 404);
         await this.getSearchRow(rows[0].search_id, user); // ownership
         await executeQuery(`UPDATE \`${FLAGS_TABLE}\` SET status = ? WHERE id = ?`, [status, flagId]);
     }

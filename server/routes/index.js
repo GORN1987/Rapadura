@@ -3,6 +3,7 @@ const { verifyToken } = require('../middlewares/authMiddleware');
 const { requireAdmin } = require('../middlewares/authorizeModule');
 
 const authRoutes = require('./authRoutes');
+const translationRoutes = require('./translationRoutes');
 const emailRoutes = require('./emailRoutes');
 const moduleRoutes = require('./moduleRoutes');
 const relationshipRoutes = require('./relationshipRoutes');
@@ -27,6 +28,7 @@ const router = express.Router();
 
 // Public (individual routes opt into auth)
 router.use('/auth', authRoutes);
+router.use('/i18n', translationRoutes);
 // Microsoft redirects the browser here after the Exchange sign-in (matched to the admin's request by `state`)
 router.get('/email-accounts/exchange/callback', emailAccountController.exchangeCallback);
 

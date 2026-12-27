@@ -59,7 +59,11 @@ const loadDefinitions = () => {
             if (unknownEvents.length) {
                 throw new Error(`Module logic ${moduleTable}/${file} has unknown hooks: ${unknownEvents.join(', ')}.`);
             }
-            definitions.push({ ...definition, module: moduleTable });
+            // Copied by descriptor: names and descriptions are getters, translated each time they are read
+            definitions.push(Object.defineProperties({}, {
+                ...Object.getOwnPropertyDescriptors(definition),
+                module: { value: moduleTable, enumerable: true }
+            }));
         }
     }
     return definitions;

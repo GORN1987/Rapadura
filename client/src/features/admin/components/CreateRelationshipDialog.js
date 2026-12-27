@@ -4,23 +4,24 @@ import {
     FormControlLabel, FormLabel, InputLabel, MenuItem, Radio, RadioGroup, Select, TextField, Typography
 } from '@mui/material';
 import { createRelationship } from '../api/relationshipsApi';
+import { t } from '../../../i18n';
 
 const RELATIONSHIP_TYPES = [
-    { value: 'one_to_many', label: 'One to Many', hint: 'One record is linked to many records of the other module.' },
-    { value: 'one_to_one', label: 'One to One', hint: 'Each record is linked to at most one record of the other module.' },
-    { value: 'many_to_many', label: 'Many to Many', hint: 'Records on both sides can be linked to many records (stored in a join table).' }
+    { value: 'one_to_many', get label() { return t('One to Many'); }, get hint() { return t('One record is linked to many records of the other module.'); } },
+    { value: 'one_to_one', get label() { return t('One to One'); }, get hint() { return t('Each record is linked to at most one record of the other module.'); } },
+    { value: 'many_to_many', get label() { return t('Many to Many'); }, get hint() { return t('Records on both sides can be linked to many records (stored in a join table).'); } }
 ];
 
 // Direction for link-field relationships: which module is the "one" (referenced) side
 const getDirectionOptions = (type, current, other) => (
     type === 'one_to_one'
         ? [
-            { value: 'current', label: `Each ${current} has one ${other}`, hint: `Link field is stored on ${other}` },
-            { value: 'other', label: `Each ${current} belongs to one ${other}`, hint: `Link field is stored on ${current}` }
+            { value: 'current', label: t('Each {current} has one {other}', { current, other }), hint: t('Link field is stored on {other}', { other }) },
+            { value: 'other', label: t('Each {current} belongs to one {other}', { current, other }), hint: t('Link field is stored on {current}', { current }) }
         ]
         : [
-            { value: 'current', label: `One ${current} has many ${other}`, hint: `Link field is stored on ${other}` },
-            { value: 'other', label: `One ${other} has many ${current}`, hint: `Link field is stored on ${current}` }
+            { value: 'current', label: t('One {current} has many {other}', { current, other }), hint: t('Link field is stored on {other}', { other }) },
+            { value: 'other', label: t('One {other} has many {current}', { other, current }), hint: t('Link field is stored on {current}', { current }) }
         ]
 );
 
@@ -41,7 +42,7 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
     const relatedTable = direction === 'current' || !isLinkFieldType ? otherTable : currentTable;
 
     const displayNameOf = (table) => modulesList.find((mod) => mod.table_name === table)?.display_name || table;
-    const otherDisplayName = otherTable ? displayNameOf(otherTable) : 'the other module';
+    const otherDisplayName = otherTable ? displayNameOf(otherTable) : t('the other module');
 
     // Reset every time the dialog opens
     useEffect(() => {
@@ -73,7 +74,7 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
             });
             onCreated();
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to create relationship.');
+            setError(err.response?.data?.message || t('Failed to create relationship.'));
         } finally {
             setSaving(false);
         }
@@ -81,12 +82,12 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
 
     return (
         <Dialog open={open} onClose={saving ? undefined : onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ fontWeight: 700 }}>New Relationship for {currentModule.display_name}</DialogTitle>
+            <DialogTitle sx={{ fontWeight: 700 }}>{t('New Relationship for {display_name}', { display_name: currentModule.display_name })}</DialogTitle>
             <DialogContent dividers sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                 {error && <Alert severity="error">{error}</Alert>}
 
                 <FormControl>
-                    <FormLabel sx={{ fontWeight: 600, mb: 0.5 }}>Relationship type</FormLabel>
+                    <FormLabel sx={{ fontWeight: 600, mb: 0.5 }}>{t('Relationship type')}</FormLabel>
                     <RadioGroup value={type} onChange={(e) => setType(e.target.value)}>
                         {RELATIONSHIP_TYPES.map((option) => (
                             <FormControlLabel
@@ -106,11 +107,11 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
                 </FormControl>
 
                 <FormControl fullWidth size="small">
-                    <InputLabel>Related module</InputLabel>
-                    <Select value={otherTable} label="Related module" onChange={(e) => setOtherTable(e.target.value)}>
+                    <InputLabel>{t('Related module')}</InputLabel>
+                    <Select value={otherTable} label={t('Related module')} onChange={(e) => setOtherTable(e.target.value)}>
                         {modulesList.map((mod) => (
                             <MenuItem key={mod.table_name} value={mod.table_name}>
-                                {mod.display_name}{mod.table_name === currentTable ? ' (this module)' : ''}
+                                {mod.display_name}{mod.table_name === currentTable ? t(' (this module)') : ''}
                             </MenuItem>
                         ))}
                     </Select>
@@ -119,7 +120,7 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
                 {isLinkFieldType && (
                     <>
                         <FormControl>
-                            <FormLabel sx={{ fontWeight: 600, mb: 0.5 }}>Direction</FormLabel>
+                            <FormLabel sx={{ fontWeight: 600, mb: 0.5 }}>{t('Direction')}</FormLabel>
                             <RadioGroup value={direction} onChange={(e) => setDirection(e.target.value)}>
                                 {getDirectionOptions(type, currentModule.display_name, otherDisplayName).map((option) => (
                                     <FormControlLabel
@@ -140,13 +141,13 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
 
                         <TextField
                             size="small"
-                            label="Link field name"
+                            label={t('Link field name')}
                             value={fieldName}
                             onChange={(e) => { setFieldName(toIdentifier(e.target.value)); setFieldEdited(true); }}
                             disabled={!otherTable}
                             helperText={otherTable
-                                ? `New field added to ${displayNameOf(relatedTable)}, pointing at ${displayNameOf(primaryTable)}.`
-                                : 'Choose the related module first.'}
+                                ? t('New field added to {relatedTable}, pointing at {primaryTable}.', { relatedTable: displayNameOf(relatedTable), primaryTable: displayNameOf(primaryTable) })
+                                : t('Choose the related module first.')}
                             slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }}
                         />
                     </>
@@ -154,20 +155,19 @@ export default function CreateRelationshipDialog({ open, currentModule, modulesL
 
                 {!isLinkFieldType && otherTable && (
                     <Typography variant="body2" color="text.secondary">
-                        A join table will be created to store links between {currentModule.display_name} and {otherDisplayName}.
-                        A subpanel will be available on both modules.
+                        {t('A join table will be created to store links between {display_name} and {otherDisplayName}. A subpanel will be available on both modules.', { display_name: currentModule.display_name, otherDisplayName })}
                     </Typography>
                 )}
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 2 }}>
-                <Button onClick={onClose} color="inherit" disabled={saving} sx={{ textTransform: 'none' }}>Cancel</Button>
+                <Button onClick={onClose} color="inherit" disabled={saving} sx={{ textTransform: 'none' }}>{t('Cancel')}</Button>
                 <Button
                     variant="contained"
                     onClick={handleSubmit}
                     disabled={!canSubmit}
                     sx={{ bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' }, textTransform: 'none', fontWeight: 600 }}
                 >
-                    {saving ? 'Creating…' : 'Create Relationship'}
+                    {saving ? t('Creating…') : t('Create Relationship')}
                 </Button>
             </DialogActions>
         </Dialog>
