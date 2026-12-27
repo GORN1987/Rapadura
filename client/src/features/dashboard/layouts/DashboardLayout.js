@@ -311,7 +311,8 @@ function DashboardLayout({ dynamicModules = [], user, children, onLogout }) {
                 </Drawer>
             )}
 
-            <Box component="main" sx={{ flexGrow: 1, p: { xs: 1.5, sm: 3, md: 4 }, pt: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
+            {/* Phones: room at the bottom, so the assistant's button never covers the last items */}
+            <Box component="main" sx={{ flexGrow: 1, p: { xs: 1.5, sm: 3, md: 4 }, pt: { xs: 1.5, sm: 2 }, pb: { xs: 11, sm: 3, md: 4 }, minWidth: 0 }}>
                 {isMobile ? (
                     <AppBar
                         position="sticky"

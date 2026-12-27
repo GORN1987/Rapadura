@@ -4,7 +4,7 @@ import {
     TableCell, TableContainer, TableHead, TableRow,
     IconButton, Stack, CircularProgress, Chip, Select,
     MenuItem, FormControl, Dialog, DialogTitle, DialogContent,
-    DialogActions, TextField
+    DialogActions, TextField, useMediaQuery
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -12,9 +12,23 @@ import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import AddDashletModal from './AddDashletModal';
+import RecordListCard from '../../dynamic-modules/components/record-list/RecordListCard';
+import { getRecordPath } from '../../dynamic-modules/utils/fieldTypes';
+import { getLabelColumns } from '../../dynamic-modules/utils/relatedRecordLabels';
+import useIsMobile from '../../../hooks/useIsMobile';
 import api from '../../../api'; // Adjust path to your API utility
 
-const ModuleDataDashlet = ({ dashlet, onEdit, onDelete }) => {
+// Half-width toolbar buttons on phones; the text shrinks a little on the narrowest ones
+const TOOLBAR_BUTTON_SX = {
+    flex: { xs: 1, sm: 'none' },
+    whiteSpace: 'nowrap',
+    px: { xs: 1, sm: 2 },
+    '@media (max-width:359.95px)': { fontSize: '0.7rem', letterSpacing: 0 }
+};
+
+// `dragHandleProps` makes the grip icon the drag handle (otherwise the parent decides what drags)
+const ModuleDataDashlet = ({ dashlet, onEdit, onDelete, dragHandleProps }) => {
+    const isMobile = useIsMobile();
     const [allColumns, setAllColumns] = useState([]);
     const [records, setRecords] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -50,6 +64,10 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete }) => {
         return dashlet.selectedColumns || [];
     }, [allColumns, dashlet.selectedColumns, dashlet.excludedColumns]);
 
+    // Phones show each record as a card, titled with the record's name even when that isn't a chosen column
+    const cardColumns = displayColumns.map(name => allColumns.find(c => c.name === name) || { name, label: name });
+    const nameColumns = React.useMemo(() => getLabelColumns(allColumns), [allColumns]);
+
     return (
         <Paper 
             variant="outlined" 
@@ -63,39 +81,57 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete }) => {
             }}
         >
             <Box sx={{ 
-                p: 1.5, 
+                p: { xs: 1, sm: 1.5 }, 
                 display: 'flex', 
                 alignItems: 'center', 
                 justifyContent: 'space-between',
+                gap: 1,
                 borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
                 bgcolor: 'surface.subtle'
             }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ minWidth: 0 }}>
-                    <Box className="drag-handle" sx={{ cursor: 'grab', display: 'flex', color: 'text.secondary' }}>
+                <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ minWidth: 0, alignItems: 'center' }}>
+                    <Box
+                        className="drag-handle"
+                        {...dragHandleProps}
+                        aria-label={dragHandleProps ? `Move ${dashlet.title}` : undefined}
+                        sx={{ cursor: 'grab', display: 'flex', color: 'text.secondary', p: dragHandleProps ? 1 : 0 }}
+                    >
                         <DragIndicatorIcon />
                     </Box>
-                    <Typography fontWeight="700" variant="subtitle1" sx={{ color: 'text.primary' }}>
+                    <Typography fontWeight="700" variant="subtitle1" noWrap title={dashlet.title} sx={{ color: 'text.primary', minWidth: 0 }}>
                         {dashlet.title}
                     </Typography>
-                    <Chip label={dashlet.module} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem' }} />
+                    <Chip label={dashlet.module} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.7rem', display: { xs: 'none', sm: 'inline-flex' } }} />
                 </Stack>
-                <Stack direction="row" spacing={0.5}>
-                    <IconButton size="small" color="primary" onClick={() => onEdit(dashlet)}>
+                <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+                    <IconButton size={isMobile ? 'medium' : 'small'} color="primary" aria-label={`Edit ${dashlet.title}`} onClick={() => onEdit(dashlet)}>
                         <EditIcon fontSize="small" />
                     </IconButton>
-                    <IconButton size="small" color="error" onClick={() => onDelete(dashlet.id)}>
+                    <IconButton size={isMobile ? 'medium' : 'small'} color="error" aria-label={`Delete ${dashlet.title}`} onClick={() => onDelete(dashlet.id)}>
                         <DeleteIcon fontSize="small" />
                     </IconButton>
                 </Stack>
             </Box>
 
-            <Box sx={{ p: 1.5, flexGrow: 1, overflow: 'auto' }}>
+            <Box sx={{ p: { xs: 1, sm: 1.5 }, flexGrow: 1, overflow: 'auto' }}>
                 {loading ? (
                     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}><CircularProgress size={28} /></Box>
                 ) : records.length === 0 ? (
                     <Typography color="text.secondary" variant="body2" align="center" sx={{ py: 3 }}>
                         No matching records.
                     </Typography>
+                ) : isMobile ? (
+                    <Stack spacing={1}>
+                        {records.map((row, idx) => (
+                            <RecordListCard
+                                key={row.id || idx}
+                                columns={cardColumns}
+                                row={row}
+                                nameColumns={nameColumns}
+                                recordPath={getRecordPath(dashlet.module, row.id)}
+                            />
+                        ))}
+                    </Stack>
                 ) : (
                     <TableContainer>
                         <Table size="small">
@@ -128,6 +164,10 @@ const ModuleDataDashlet = ({ dashlet, onEdit, onDelete }) => {
 };
 
 export default function DashboardHomeView() {
+    // One column of dashlets (phones and small tablets): they are reordered up and down, by the grip
+    // icon only, so that scrolling with a finger doesn't pick a dashlet up
+    const isSingleColumn = useMediaQuery((theme) => theme.breakpoints.down('md'), { noSsr: true });
+
     const [dashboards, setDashboards] = useState([]);
     const [selectedDashboardId, setSelectedDashboardId] = useState('');
     const [loading, setLoading] = useState(true);
@@ -260,9 +300,10 @@ export default function DashboardHomeView() {
 
     return (
         <Box sx={{ p: { xs: 0, sm: 2 } }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
-                <Stack direction="row" spacing={2} alignItems="center" useFlexGap flexWrap="wrap">
-                    <FormControl size="small" sx={{ minWidth: 200 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: { xs: 1.5, sm: 3 }, flexWrap: 'wrap', gap: { xs: 1, sm: 2 } }}>
+                {/* Phones: the dashboard picker takes a line of its own, the two buttons share the next one */}
+                <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: { xs: 1, sm: 2 }, display: { xs: 'contents', sm: 'flex' } }}>
+                    <FormControl size="small" sx={{ minWidth: 200, width: { xs: '100%', sm: 'auto' } }}>
                         <Select
                             value={selectedDashboardId}
                             onChange={handleDashboardChange}
@@ -274,7 +315,12 @@ export default function DashboardHomeView() {
                         </Select>
                     </FormControl>
 
-                    <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setIsCreateDashboardOpen(true)}>
+                    <Button
+                        variant="outlined"
+                        startIcon={<AddIcon />}
+                        onClick={() => setIsCreateDashboardOpen(true)}
+                        sx={TOOLBAR_BUTTON_SX}
+                    >
                         New Dashboard
                     </Button>
                 </Stack>
@@ -283,7 +329,7 @@ export default function DashboardHomeView() {
                     variant="contained"
                     startIcon={<AddIcon />}
                     onClick={handleOpenAddModal}
-                    sx={{ fontWeight: 600, bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' } }}
+                    sx={{ ...TOOLBAR_BUTTON_SX, fontWeight: 600, bgcolor: 'primary.main', '&:hover': { bgcolor: 'primary.dark' } }}
                 >
                     Add Dashlet
                 </Button>
@@ -291,15 +337,15 @@ export default function DashboardHomeView() {
 
             {currentDashboard && (
                 <DragDropContext onDragEnd={handleDragEnd}>
-                    <Droppable droppableId="dashlets-grid" direction="horizontal">
+                    <Droppable droppableId="dashlets-grid" direction={isSingleColumn ? 'vertical' : 'horizontal'}>
                         {(provided) => (
                             <Box
                                 {...provided.droppableProps}
                                 ref={provided.innerRef}
                                 sx={{
                                     display: 'grid',
-                                    gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)' },
-                                    gap: 2.5
+                                    gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+                                    gap: { xs: 1.5, sm: 2.5 }
                                 }}
                             >
                                 {currentDashboard.dashlets.map((dashlet, index) => (
@@ -308,13 +354,14 @@ export default function DashboardHomeView() {
                                             <Box
                                                 ref={draggableProvided.innerRef}
                                                 {...draggableProvided.draggableProps}
-                                                sx={{ minHeight: 280 }}
+                                                sx={{ minHeight: { xs: 0, sm: 280 } }}
                                             >
-                                                <div {...draggableProvided.dragHandleProps} style={{ height: '100%' }}>
+                                                <div {...(isSingleColumn ? {} : draggableProvided.dragHandleProps)} style={{ height: '100%' }}>
                                                     <ModuleDataDashlet
                                                         dashlet={dashlet}
                                                         onEdit={handleOpenEditModal}
                                                         onDelete={handleDeleteDashlet}
+                                                        dragHandleProps={isSingleColumn ? draggableProvided.dragHandleProps : undefined}
                                                     />
                                                 </div>
                                             </Box>
@@ -329,7 +376,7 @@ export default function DashboardHomeView() {
             )}
 
             {/* Create Dashboard Dialog */}
-            <Dialog open={isCreateDashboardOpen} onClose={() => setIsCreateDashboardOpen(false)}>
+            <Dialog open={isCreateDashboardOpen} onClose={() => setIsCreateDashboardOpen(false)} maxWidth="xs" fullWidth>
                 <DialogTitle>Create Dashboard</DialogTitle>
                 <DialogContent>
                     <TextField
